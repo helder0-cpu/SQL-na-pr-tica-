@@ -74,3 +74,51 @@ JOIN produtos ON pedidos.produto_id = produtos.id
 WHERE pedidos.status = 'entregue'
 GROUP BY clientes.nome
 ORDER BY total_gasto DESC;
+
+-- Cap. 9 · Subqueries: IN, escalar e EXISTS
+SELECT nome
+FROM clientes
+WHERE id IN (SELECT cliente_id FROM pedidos WHERE status = 'cancelado');
+
+SELECT nome, preco
+FROM produtos
+WHERE preco > (SELECT AVG(preco) FROM produtos);
+
+SELECT nome
+FROM clientes
+WHERE EXISTS (
+  SELECT 1
+  FROM pedidos
+  WHERE pedidos.cliente_id = clientes.id
+    AND pedidos.status = 'cancelado'
+);
+
+-- Cap. 10 · Joins Revisited: LEFT JOIN
+SELECT clientes.nome, pedidos.id AS pedido_id
+FROM clientes
+LEFT JOIN pedidos ON pedidos.cliente_id = clientes.id;
+
+SELECT produtos.nome
+FROM produtos
+LEFT JOIN pedidos ON pedidos.produto_id = produtos.id
+WHERE pedidos.id IS NULL;
+
+-- Cap. 11 · Conditional Logic: CASE
+SELECT
+  nome,
+  CASE
+    WHEN preco >= 500 THEN 'premium'
+    WHEN preco >= 150 THEN 'intermediário'
+    ELSE 'econômico'
+  END AS faixa
+FROM produtos;
+
+SELECT
+  id,
+  CASE status
+    WHEN 'entregue' THEN 'concluído'
+    WHEN 'enviado' THEN 'a caminho'
+    WHEN 'pendente' THEN 'aguardando'
+    ELSE 'cancelado'
+  END AS situacao
+FROM pedidos;

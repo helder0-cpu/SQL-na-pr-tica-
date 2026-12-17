@@ -50,7 +50,8 @@ INSERT INTO clientes (id, nome, cidade, idade) VALUES
   (9, 'Igor Ferreira', 'Fortaleza', 25),
   (10, 'Julia Martins', 'Curitiba', 28),
   (11, 'Kaique Oliveira', 'Rio de Janeiro', 22),
-  (12, 'Larissa Gomes', 'Belo Horizonte', 38);
+  (12, 'Larissa Gomes', 'Belo Horizonte', 38),
+  (13, 'Marina Duarte', 'Santos', 33);
 
 INSERT INTO produtos (id, nome, categoria, preco, estoque) VALUES
   (1, 'Fone Bluetooth Air31', 'Áudio', 89.90, 140),
@@ -62,7 +63,8 @@ INSERT INTO produtos (id, nome, categoria, preco, estoque) VALUES
   (7, 'Cadeira Gamer', 'Móveis', 1299.90, 8),
   (8, 'Luminária LED', 'Casa', 69.90, 200),
   (9, 'Smartwatch Fit', 'Wearables', 349.90, 50),
-  (10, 'Carregador Turbo 65W', 'Acessórios', 99.90, 300);
+  (10, 'Carregador Turbo 65W', 'Acessórios', 99.90, 300),
+  (11, 'Suporte para Notebook', 'Acessórios', 79.90, 25);
 
 INSERT INTO pedidos (id, cliente_id, produto_id, quantidade, data_pedido, status) VALUES
   (1, 1, 1, 2, '2026-11-02', 'entregue'),

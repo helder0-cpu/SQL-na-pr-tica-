@@ -3,9 +3,11 @@
 /* ============================================================
    SQL na Prática
    Um mini motor de SQL em JavaScript puro, feito para estudar.
-   Suporta: SELECT (DISTINCT, aliases, JOIN, WHERE, GROUP BY,
-   HAVING, ORDER BY, LIMIT), agregações (COUNT, SUM, AVG, MIN,
-   MAX), INSERT, UPDATE e DELETE — sobre um banco em memória.
+   Suporta: SELECT (DISTINCT, aliases, JOIN e LEFT/RIGHT JOIN,
+   WHERE, GROUP BY, HAVING, ORDER BY, LIMIT), subqueries
+   (IN, escalar e EXISTS correlacionada), CASE WHEN, agregações
+   (COUNT, SUM, AVG, MIN, MAX), INSERT, UPDATE e DELETE —
+   sobre um banco em memória.
    ============================================================ */
 
 function bancoInicial() {
@@ -23,6 +25,7 @@ function bancoInicial() {
       { id: 10, nome: "Julia Martins", cidade: "Curitiba", idade: 28 },
       { id: 11, nome: "Kaique Oliveira", cidade: "Rio de Janeiro", idade: 22 },
       { id: 12, nome: "Larissa Gomes", cidade: "Belo Horizonte", idade: 38 },
+      { id: 13, nome: "Marina Duarte", cidade: "Santos", idade: 33 },
     ],
     produtos: [
       { id: 1, nome: "Fone Bluetooth Air31", categoria: "Áudio", preco: 89.9, estoque: 140 },
@@ -35,6 +38,7 @@ function bancoInicial() {
       { id: 8, nome: "Luminária LED", categoria: "Casa", preco: 69.9, estoque: 200 },
       { id: 9, nome: "Smartwatch Fit", categoria: "Wearables", preco: 349.9, estoque: 50 },
       { id: 10, nome: "Carregador Turbo 65W", categoria: "Acessórios", preco: 99.9, estoque: 300 },
+      { id: 11, nome: "Suporte para Notebook", categoria: "Acessórios", preco: 79.9, estoque: 25 },
     ],
     pedidos: [
       { id: 1, cliente_id: 1, produto_id: 1, quantidade: 2, data_pedido: "2026-11-02", status: "entregue" },
@@ -156,15 +160,58 @@ const desafios = [
     dica: "<code>SELECT status, SUM(quantidade) AS itens FROM pedidos GROUP BY status;</code>",
     solucao: "SELECT status, SUM(quantidade) AS itens FROM pedidos GROUP BY status;",
   },
+  {
+    titulo: "Subquery com IN",
+    capitulo: "Cap. 9 · Subqueries",
+    texto: "Liste o <code>nome</code> dos clientes que têm algum pedido com status <code>cancelado</code>, usando uma subquery.",
+    dica: "A subquery devolve os <code>cliente_id</code> dos pedidos cancelados: <code>WHERE id IN (SELECT cliente_id FROM pedidos WHERE status = 'cancelado')</code>.",
+    solucao: "SELECT nome FROM clientes WHERE id IN (SELECT cliente_id FROM pedidos WHERE status = 'cancelado');",
+  },
+  {
+    titulo: "Subquery escalar",
+    capitulo: "Cap. 9 · Noncorrelated Subqueries",
+    texto: "Liste <code>nome</code> e <code>preco</code> dos produtos que custam mais que o preço médio de todos os produtos.",
+    dica: "Compare com o resultado de uma subquery que devolve um valor só: <code>WHERE preco &gt; (SELECT AVG(preco) FROM produtos)</code>.",
+    solucao: "SELECT nome, preco FROM produtos WHERE preco > (SELECT AVG(preco) FROM produtos);",
+  },
+  {
+    titulo: "LEFT JOIN: ninguém fica de fora",
+    capitulo: "Cap. 10 · Outer Joins",
+    texto: "Liste o nome de <strong>todos</strong> os clientes e o <code>id</code> dos pedidos deles (apelide como <code>pedido_id</code>), incluindo quem nunca fez pedido.",
+    dica: "O <code>LEFT JOIN</code> mantém todas as linhas da tabela da esquerda; quem não tem pedido aparece com <code>NULL</code> no pedido_id.",
+    solucao: "SELECT clientes.nome, pedidos.id AS pedido_id FROM clientes LEFT JOIN pedidos ON pedidos.cliente_id = clientes.id;",
+  },
+  {
+    titulo: "Produtos nunca vendidos",
+    capitulo: "Cap. 10 · Left Outer Join + IS NULL",
+    texto: "Liste o <code>nome</code> dos produtos que nunca apareceram em nenhum pedido.",
+    dica: "Faça <code>produtos LEFT JOIN pedidos</code> e filtre onde o lado do pedido ficou vazio: <code>WHERE pedidos.id IS NULL</code>.",
+    solucao: "SELECT produtos.nome FROM produtos LEFT JOIN pedidos ON pedidos.produto_id = produtos.id WHERE pedidos.id IS NULL;",
+  },
+  {
+    titulo: "Classificando com CASE",
+    capitulo: "Cap. 11 · Conditional Logic",
+    texto: "Liste <code>nome</code> e uma coluna <code>faixa</code>: <code>premium</code> se o preço for 500 ou mais, <code>intermediário</code> se for 150 ou mais, senão <code>econômico</code>.",
+    dica: "<code>CASE WHEN preco &gt;= 500 THEN 'premium' WHEN preco &gt;= 150 THEN 'intermediário' ELSE 'econômico' END AS faixa</code>.",
+    solucao: "SELECT nome, CASE WHEN preco >= 500 THEN 'premium' WHEN preco >= 150 THEN 'intermediário' ELSE 'econômico' END AS faixa FROM produtos;",
+  },
+  {
+    titulo: "Traduzindo status com CASE",
+    capitulo: "Cap. 11 · Simple CASE Expression",
+    texto: "Liste o <code>id</code> de cada pedido e uma coluna <code>situacao</code>: entregue vira <code>concluído</code>, enviado vira <code>a caminho</code>, pendente vira <code>aguardando</code> e o resto vira <code>cancelado</code>.",
+    dica: "Na forma simples, o CASE compara uma coluna só: <code>CASE status WHEN 'entregue' THEN 'concluído' ... ELSE 'cancelado' END AS situacao</code>.",
+    solucao: "SELECT id, CASE status WHEN 'entregue' THEN 'concluído' WHEN 'enviado' THEN 'a caminho' WHEN 'pendente' THEN 'aguardando' ELSE 'cancelado' END AS situacao FROM pedidos;",
+  },
 ];
 
 /* ---------------- Tokenizador ---------------- */
 
 const PALAVRAS_CHAVE = new Set([
-  "SELECT", "FROM", "WHERE", "JOIN", "INNER", "ON", "GROUP", "BY", "HAVING",
-  "ORDER", "ASC", "DESC", "LIMIT", "DISTINCT", "AS", "AND", "OR", "NOT",
-  "LIKE", "IN", "BETWEEN", "IS", "NULL", "INSERT", "INTO", "VALUES",
-  "UPDATE", "SET", "DELETE",
+  "SELECT", "FROM", "WHERE", "JOIN", "INNER", "LEFT", "RIGHT", "OUTER", "ON",
+  "GROUP", "BY", "HAVING", "ORDER", "ASC", "DESC", "LIMIT", "DISTINCT", "AS",
+  "AND", "OR", "NOT", "LIKE", "IN", "BETWEEN", "IS", "NULL", "EXISTS",
+  "CASE", "WHEN", "THEN", "ELSE", "END",
+  "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE",
 ]);
 const AGREGACOES = new Set(["COUNT", "SUM", "AVG", "MIN", "MAX"]);
 
@@ -253,8 +300,37 @@ class Parser {
     return { tipo: "coluna", tabela: null, nome: primeira };
   }
 
+  subquery() {
+    // já consumiu o "(" — espera SELECT ... ")"
+    const comando = this.select();
+    this.esperarOp(")");
+    return { tipo: "subquery", comando };
+  }
+
+  caso() {
+    this.esperarChave("CASE");
+    let base = null;
+    if (!this.ehChave("WHEN")) base = this.operando();
+    const casos = [];
+    while (this.aceitarChave("WHEN")) {
+      const quando = base ? this.operando() : this.condicao();
+      this.esperarChave("THEN");
+      casos.push({ quando, entao: this.operando() });
+    }
+    if (casos.length === 0) throw new Error("CASE precisa de pelo menos um WHEN ... THEN ...");
+    let senao = null;
+    if (this.aceitarChave("ELSE")) senao = this.operando();
+    this.esperarChave("END");
+    return { tipo: "caso", base, casos, senao };
+  }
+
   operando() {
     const t = this.atual();
+    if (this.ehChave("CASE")) return this.caso();
+    if (this.ehOp("(") && this.tokens[this.pos + 1]?.valor === "SELECT") {
+      this.avancar();
+      return this.subquery();
+    }
     if (t.tipo === "texto") { this.avancar(); return { tipo: "literal", valor: t.valor }; }
     if (t.tipo === "numero") { this.avancar(); return { tipo: "literal", valor: t.valor }; }
     if (this.ehChave("NULL")) { this.avancar(); return { tipo: "literal", valor: null }; }
@@ -288,6 +364,10 @@ class Parser {
     let item;
     if (t.tipo === "chave" && AGREGACOES.has(t.valor)) {
       item = this.agregacao();
+    } else if (this.ehChave("CASE")) {
+      item = this.caso();
+    } else if (t.tipo === "texto" || t.tipo === "numero") {
+      item = this.operando();
     } else {
       item = this.coluna();
     }
@@ -320,7 +400,11 @@ class Parser {
 
   primaria() {
     if (this.aceitarChave("NOT")) return { tipo: "nao", valor: this.primaria() };
-    if (this.aceitarOp("(")) {
+    if (this.aceitarChave("EXISTS")) {
+      this.esperarOp("(");
+      return { tipo: "existe", subquery: this.subquery() };
+    }
+    if (this.ehOp("(") && this.tokens[this.pos + 1]?.valor !== "SELECT" && this.aceitarOp("(")) {
       const dentro = this.condicao();
       this.esperarOp(")");
       return dentro;
@@ -337,6 +421,9 @@ class Parser {
     }
     if (this.aceitarChave("IN")) {
       this.esperarOp("(");
+      if (this.ehChave("SELECT")) {
+        return { tipo: "inSubquery", esquerda, subquery: this.subquery() };
+      }
       const valores = [this.operando()];
       while (this.aceitarOp(",")) valores.push(this.operando());
       this.esperarOp(")");
@@ -366,13 +453,17 @@ class Parser {
     const tabela = this.esperarIdent("o nome da tabela depois de FROM");
 
     const joins = [];
-    while (this.ehChave("JOIN") || this.ehChave("INNER")) {
-      this.aceitarChave("INNER");
+    while (this.ehChave("JOIN") || this.ehChave("INNER") || this.ehChave("LEFT") || this.ehChave("RIGHT")) {
+      let tipoJoin = "inner";
+      if (this.aceitarChave("LEFT")) tipoJoin = "left";
+      else if (this.aceitarChave("RIGHT")) tipoJoin = "right";
+      else this.aceitarChave("INNER");
+      this.aceitarChave("OUTER");
       this.esperarChave("JOIN");
       const tabelaJoin = this.esperarIdent("o nome da tabela do JOIN");
       this.esperarChave("ON");
       const condicaoJoin = this.condicao();
-      joins.push({ tabela: tabelaJoin, condicao: condicaoJoin });
+      joins.push({ tabela: tabelaJoin, condicao: condicaoJoin, tipoJoin });
     }
 
     let onde = null;
@@ -504,10 +595,23 @@ function valorColuna(linha, coluna) {
   return linha[candidatas[0]];
 }
 
-function valorOperando(operando, linha, grupo) {
+function valorOperando(operando, linha, grupo, banco) {
   if (operando.tipo === "literal") return operando.valor;
   if (operando.tipo === "coluna") return valorColuna(linha, operando);
   if (operando.tipo === "agregacao") return valorAgregacao(operando, grupo || [linha]);
+  if (operando.tipo === "caso") {
+    for (const { quando, entao } of operando.casos) {
+      const bateu = operando.base
+        ? comparar(valorOperando(operando.base, linha, grupo, banco), "=", valorOperando(quando, linha, grupo, banco))
+        : avaliar(quando, linha, grupo, banco);
+      if (bateu) return valorOperando(entao, linha, grupo, banco);
+    }
+    return operando.senao ? valorOperando(operando.senao, linha, grupo, banco) : null;
+  }
+  if (operando.tipo === "subquery") {
+    const resultado = executarSelect(operando.comando, banco, linha);
+    return resultado.linhas.length > 0 ? resultado.linhas[0][0] : null;
+  }
   throw new Error("Expressão não suportada aqui.");
 }
 
@@ -539,20 +643,20 @@ function comparar(a, op, b) {
   }
 }
 
-function avaliar(condicao, linha, grupo) {
+function avaliar(condicao, linha, grupo, banco) {
   switch (condicao.tipo) {
-    case "e": return avaliar(condicao.esquerda, linha, grupo) && avaliar(condicao.direita, linha, grupo);
-    case "ou": return avaliar(condicao.esquerda, linha, grupo) || avaliar(condicao.direita, linha, grupo);
-    case "nao": return !avaliar(condicao.valor, linha, grupo);
+    case "e": return avaliar(condicao.esquerda, linha, grupo, banco) && avaliar(condicao.direita, linha, grupo, banco);
+    case "ou": return avaliar(condicao.esquerda, linha, grupo, banco) || avaliar(condicao.direita, linha, grupo, banco);
+    case "nao": return !avaliar(condicao.valor, linha, grupo, banco);
     case "comparacao":
       return comparar(
-        valorOperando(condicao.esquerda, linha, grupo),
+        valorOperando(condicao.esquerda, linha, grupo, banco),
         condicao.op,
-        valorOperando(condicao.direita, linha, grupo)
+        valorOperando(condicao.direita, linha, grupo, banco)
       );
     case "like": {
-      const texto = String(valorOperando(condicao.esquerda, linha, grupo) ?? "");
-      const padrao = String(valorOperando(condicao.direita, linha, grupo) ?? "");
+      const texto = String(valorOperando(condicao.esquerda, linha, grupo, banco) ?? "");
+      const padrao = String(valorOperando(condicao.direita, linha, grupo, banco) ?? "");
       const regex = new RegExp(
         "^" + padrao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".") + "$",
         "i"
@@ -560,16 +664,25 @@ function avaliar(condicao, linha, grupo) {
       return regex.test(texto);
     }
     case "in": {
-      const valor = valorOperando(condicao.esquerda, linha, grupo);
-      return condicao.valores.some((item) => comparar(valor, "=", valorOperando(item, linha, grupo)));
+      const valor = valorOperando(condicao.esquerda, linha, grupo, banco);
+      return condicao.valores.some((item) => comparar(valor, "=", valorOperando(item, linha, grupo, banco)));
+    }
+    case "inSubquery": {
+      const valor = valorOperando(condicao.esquerda, linha, grupo, banco);
+      const resultado = executarSelect(condicao.subquery.comando, banco, linha);
+      return resultado.linhas.some((linhaSub) => comparar(valor, "=", linhaSub[0]));
+    }
+    case "existe": {
+      const resultado = executarSelect(condicao.subquery.comando, banco, linha);
+      return resultado.linhas.length > 0;
     }
     case "between": {
-      const valor = valorOperando(condicao.esquerda, linha, grupo);
-      return comparar(valor, ">=", valorOperando(condicao.minimo, linha, grupo)) &&
-             comparar(valor, "<=", valorOperando(condicao.maximo, linha, grupo));
+      const valor = valorOperando(condicao.esquerda, linha, grupo, banco);
+      return comparar(valor, ">=", valorOperando(condicao.minimo, linha, grupo, banco)) &&
+             comparar(valor, "<=", valorOperando(condicao.maximo, linha, grupo, banco));
     }
     case "ehNulo": {
-      const valor = valorOperando(condicao.esquerda, linha, grupo);
+      const valor = valorOperando(condicao.esquerda, linha, grupo, banco);
       const ehNulo = valor === null || valor === undefined;
       return condicao.negado ? !ehNulo : ehNulo;
     }
@@ -583,6 +696,8 @@ function nomeItem(item) {
   if (item.tipo === "agregacao") {
     return `${item.funcao}(${item.argumento ? item.argumento.nome : "*"})`;
   }
+  if (item.tipo === "caso") return "case";
+  if (item.tipo === "literal") return String(item.valor);
   return item.nome;
 }
 
@@ -605,22 +720,43 @@ function expandirItens(itens, linhaExemplo) {
   return expandidos;
 }
 
-function executarSelect(comando, banco) {
+function executarSelect(comando, banco, linhaExterna = null) {
   let linhas = linhasQualificadas(banco, comando.tabela);
+  if (linhaExterna) linhas = linhas.map((linha) => ({ ...linhaExterna, ...linha }));
 
   for (const join of comando.joins) {
     const linhasJoin = linhasQualificadas(banco, join.tabela);
     const combinadas = [];
+    const direitaCombinou = new Set();
+    const colunasDireita = linhasJoin.length > 0 ? Object.keys(linhasJoin[0]) : [];
+    const colunasEsquerda = linhas.length > 0 ? Object.keys(linhas[0]) : [];
+    const nulos = (colunas) => Object.fromEntries(colunas.map((coluna) => [coluna, null]));
+
     for (const esquerda of linhas) {
-      for (const direita of linhasJoin) {
+      let combinou = false;
+      linhasJoin.forEach((direita, indice) => {
         const combinada = { ...esquerda, ...direita };
-        if (avaliar(join.condicao, combinada)) combinadas.push(combinada);
+        if (avaliar(join.condicao, combinada, null, banco)) {
+          combinadas.push(combinada);
+          combinou = true;
+          direitaCombinou.add(indice);
+        }
+      });
+      if (!combinou && join.tipoJoin === "left") {
+        combinadas.push({ ...esquerda, ...nulos(colunasDireita) });
       }
+    }
+    if (join.tipoJoin === "right") {
+      linhasJoin.forEach((direita, indice) => {
+        if (!direitaCombinou.has(indice)) {
+          combinadas.push({ ...nulos(colunasEsquerda), ...direita });
+        }
+      });
     }
     linhas = combinadas;
   }
 
-  if (comando.onde) linhas = linhas.filter((linha) => avaliar(comando.onde, linha));
+  if (comando.onde) linhas = linhas.filter((linha) => avaliar(comando.onde, linha, null, banco));
 
   const temAgregacao = comando.itens.some((item) => item.tipo === "agregacao");
   const agrupando = comando.agrupar.length > 0 || temAgregacao;
@@ -640,7 +776,7 @@ function executarSelect(comando, banco) {
   }
 
   if (comando.tendo) {
-    grupos = grupos.filter((grupo) => grupo.length > 0 && avaliar(comando.tendo, grupo[0], grupo));
+    grupos = grupos.filter((grupo) => grupo.length > 0 && avaliar(comando.tendo, grupo[0], grupo, banco));
   }
 
   const linhaExemplo = grupos.find((grupo) => grupo.length > 0)?.[0] || linhasQualificadas(banco, comando.tabela)[0] || {};
@@ -649,9 +785,11 @@ function executarSelect(comando, banco) {
 
   let resultado = grupos.map((grupo) => {
     const linha = grupo[0] || {};
-    const valores = itens.map((item) =>
-      item.tipo === "agregacao" ? valorAgregacao(item, grupo) : valorColuna(linha, item)
-    );
+    const valores = itens.map((item) => {
+      if (item.tipo === "agregacao") return valorAgregacao(item, grupo);
+      if (["caso", "subquery", "literal"].includes(item.tipo)) return valorOperando(item, linha, grupo, banco);
+      return valorColuna(linha, item);
+    });
     return { valores, linha, grupo };
   });
 
@@ -703,7 +841,7 @@ function executarInsert(comando, banco) {
     for (const coluna of colunasTabela) nova[coluna] = null;
     colunas.forEach((coluna, i) => {
       if (!colunasTabela.includes(coluna)) throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
-      nova[coluna] = valorOperando(valores[i], {});
+      nova[coluna] = valorOperando(valores[i], {}, null, banco);
     });
     if (nova.id === null || nova.id === undefined) {
       nova.id = tabela.reduce((maior, linha) => Math.max(maior, linha.id || 0), 0) + 1;
@@ -728,12 +866,12 @@ function executarUpdate(comando, banco) {
   }
   let alteradas = 0;
   for (const { indice, qualificada } of linhasParaCondicao(banco, comando.tabela)) {
-    if (!comando.onde || avaliar(comando.onde, qualificada)) {
+    if (!comando.onde || avaliar(comando.onde, qualificada, null, banco)) {
       for (const { coluna, valor } of comando.atribuicoes) {
         if (!(coluna in banco[comando.tabela][indice])) {
           throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
         }
-        banco[comando.tabela][indice][coluna] = valorOperando(valor, qualificada);
+        banco[comando.tabela][indice][coluna] = valorOperando(valor, qualificada, null, banco);
       }
       alteradas++;
     }
@@ -748,7 +886,7 @@ function executarDelete(comando, banco) {
   const antes = banco[comando.tabela].length;
   const manter = new Set(
     linhasParaCondicao(banco, comando.tabela)
-      .filter(({ qualificada }) => comando.onde && !avaliar(comando.onde, qualificada))
+      .filter(({ qualificada }) => comando.onde && !avaliar(comando.onde, qualificada, null, banco))
       .map(({ indice }) => indice)
   );
   banco[comando.tabela] = comando.onde
@@ -857,7 +995,7 @@ if (typeof document !== "undefined") {
     el("#desafioCapitulo").textContent = "Modo livre";
     el("#desafioTitulo").textContent = "Experimente à vontade";
     el("#desafioTexto").innerHTML =
-      "Teste qualquer consulta: <code>SELECT</code>, <code>JOIN</code>, <code>GROUP BY</code>, " +
+      "Teste qualquer consulta: <code>SELECT</code>, <code>JOIN</code>, <code>LEFT JOIN</code>, subqueries, <code>CASE</code>, <code>GROUP BY</code>, " +
       "<code>INSERT</code>, <code>UPDATE</code> e <code>DELETE</code>. " +
       "Ex.: <code>SELECT * FROM produtos ORDER BY preco;</code>";
     el("#dica").hidden = true;
