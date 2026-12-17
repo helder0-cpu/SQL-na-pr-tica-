@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Playground de SQL no navegador: desafios por capítulo, banco de dados de uma loja, correção automática e progresso salvo." />
+  <title>SQL na Prática</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div>
+      <p class="selo">SQL · JavaScript · Sem servidor</p>
+      <h1>SQL na Prática</h1>
+      <p class="subtitulo">Aprenda SQL escrevendo consultas de verdade contra o banco de uma loja — direto no navegador, sem instalar MySQL.</p>
+    </div>
+    <div class="placar">
+      <div><strong id="xp">0</strong><span>XP</span></div>
+      <div><strong id="feitos">0/14</strong><span>desafios</span></div>
+    </div>
+  </header>
+
+  <div class="progresso" aria-hidden="true"><div id="barraProgresso"></div></div>
+
+  <main class="layout">
+    <aside class="painel">
+      <h2>Desafios</h2>
+      <ol id="listaDesafios" class="desafios"></ol>
+
+      <h2>Banco de dados: loja</h2>
+      <div id="schema"></div>
+      <button id="btnResetBanco" class="btn btn-ghost" type="button">Restaurar banco</button>
+      <p class="nota">INSERT, UPDATE e DELETE funcionam aqui dentro. Se bagunçar, restaure o banco.</p>
+    </aside>
+
+    <section class="principal">
+      <article class="card-desafio">
+        <p class="capitulo" id="desafioCapitulo"></p>
+        <h2 id="desafioTitulo"></h2>
+        <p id="desafioTexto"></p>
+        <div class="acoes-desafio">
+          <button id="btnDica" class="btn btn-ghost" type="button">💡 Dica</button>
+          <button id="btnSolucao" class="btn btn-ghost" type="button">Ver solução</button>
+          <button id="btnLivre" class="btn btn-ghost" type="button">Modo livre</button>
+        </div>
+        <p id="dica" class="dica" hidden></p>
+      </article>
+
+      <label class="rotulo-editor" for="editor">Sua consulta SQL <span>(Ctrl + Enter para executar)</span></label>
+      <textarea id="editor" spellcheck="false" rows="7">SELECT nome, cidade
+FROM clientes;</textarea>
+
+      <div class="acoes">
+        <button id="btnExecutar" class="btn btn-primario" type="button">▶ Executar</button>
+        <button id="btnVerificar" class="btn" type="button">✓ Verificar resposta</button>
+        <button id="btnLimpar" class="btn btn-ghost" type="button">Limpar</button>
+      </div>
+
+      <p id="feedback" class="feedback" role="status"></p>
+
+      <section class="resultado">
+        <h2>Resultado <span id="resumoResultado"></span></h2>
+        <div class="tabela-wrap" id="resultadoWrap">
+          <p class="vazio">Execute uma consulta para ver o resultado aqui.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Feito por Helder · Trilha inspirada na estrutura de capítulos do livro <em>Learning SQL</em>, com exemplos originais.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

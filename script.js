@@ -1,0 +1,988 @@
+"use strict";
+
+/* ============================================================
+   SQL na Prática
+   Um mini motor de SQL em JavaScript puro, feito para estudar.
+   Suporta: SELECT (DISTINCT, aliases, JOIN, WHERE, GROUP BY,
+   HAVING, ORDER BY, LIMIT), agregações (COUNT, SUM, AVG, MIN,
+   MAX), INSERT, UPDATE e DELETE — sobre um banco em memória.
+   ============================================================ */
+
+function bancoInicial() {
+  return {
+    clientes: [
+      { id: 1, nome: "Ana Souza", cidade: "São Paulo", idade: 29 },
+      { id: 2, nome: "Bruno Lima", cidade: "Rio de Janeiro", idade: 34 },
+      { id: 3, nome: "Carla Mendes", cidade: "São Paulo", idade: 41 },
+      { id: 4, nome: "Diego Santos", cidade: "Belo Horizonte", idade: 23 },
+      { id: 5, nome: "Elisa Rocha", cidade: "Curitiba", idade: 31 },
+      { id: 6, nome: "Felipe Alves", cidade: "São Paulo", idade: 27 },
+      { id: 7, nome: "Gabriela Dias", cidade: "Salvador", idade: 36 },
+      { id: 8, nome: "Helder Costa", cidade: "São Paulo", idade: 30 },
+      { id: 9, nome: "Igor Ferreira", cidade: "Fortaleza", idade: 25 },
+      { id: 10, nome: "Julia Martins", cidade: "Curitiba", idade: 28 },
+      { id: 11, nome: "Kaique Oliveira", cidade: "Rio de Janeiro", idade: 22 },
+      { id: 12, nome: "Larissa Gomes", cidade: "Belo Horizonte", idade: 38 },
+    ],
+    produtos: [
+      { id: 1, nome: "Fone Bluetooth Air31", categoria: "Áudio", preco: 89.9, estoque: 140 },
+      { id: 2, nome: "Teclado Mecânico RGB", categoria: "Periféricos", preco: 249.9, estoque: 35 },
+      { id: 3, nome: "Mouse Sem Fio", categoria: "Periféricos", preco: 119.9, estoque: 80 },
+      { id: 4, nome: "Monitor 24 Polegadas", categoria: "Vídeo", preco: 899.9, estoque: 12 },
+      { id: 5, nome: "Caixa de Som Portátil", categoria: "Áudio", preco: 179.9, estoque: 60 },
+      { id: 6, nome: "Webcam Full HD", categoria: "Vídeo", preco: 229.9, estoque: 45 },
+      { id: 7, nome: "Cadeira Gamer", categoria: "Móveis", preco: 1299.9, estoque: 8 },
+      { id: 8, nome: "Luminária LED", categoria: "Casa", preco: 69.9, estoque: 200 },
+      { id: 9, nome: "Smartwatch Fit", categoria: "Wearables", preco: 349.9, estoque: 50 },
+      { id: 10, nome: "Carregador Turbo 65W", categoria: "Acessórios", preco: 99.9, estoque: 300 },
+    ],
+    pedidos: [
+      { id: 1, cliente_id: 1, produto_id: 1, quantidade: 2, data_pedido: "2026-11-02", status: "entregue" },
+      { id: 2, cliente_id: 2, produto_id: 4, quantidade: 1, data_pedido: "2026-11-05", status: "entregue" },
+      { id: 3, cliente_id: 3, produto_id: 2, quantidade: 1, data_pedido: "2026-11-08", status: "entregue" },
+      { id: 4, cliente_id: 8, produto_id: 9, quantidade: 1, data_pedido: "2026-11-10", status: "entregue" },
+      { id: 5, cliente_id: 5, produto_id: 3, quantidade: 3, data_pedido: "2026-11-12", status: "enviado" },
+      { id: 6, cliente_id: 6, produto_id: 1, quantidade: 1, data_pedido: "2026-11-15", status: "entregue" },
+      { id: 7, cliente_id: 7, produto_id: 5, quantidade: 2, data_pedido: "2026-11-18", status: "entregue" },
+      { id: 8, cliente_id: 4, produto_id: 10, quantidade: 4, data_pedido: "2026-11-20", status: "cancelado" },
+      { id: 9, cliente_id: 9, produto_id: 6, quantidade: 1, data_pedido: "2026-11-22", status: "enviado" },
+      { id: 10, cliente_id: 10, produto_id: 8, quantidade: 5, data_pedido: "2026-11-25", status: "entregue" },
+      { id: 11, cliente_id: 1, produto_id: 9, quantidade: 1, data_pedido: "2026-11-27", status: "entregue" },
+      { id: 12, cliente_id: 11, produto_id: 1, quantidade: 3, data_pedido: "2026-12-01", status: "entregue" },
+      { id: 13, cliente_id: 12, produto_id: 7, quantidade: 1, data_pedido: "2026-12-03", status: "enviado" },
+      { id: 14, cliente_id: 8, produto_id: 2, quantidade: 2, data_pedido: "2026-12-05", status: "entregue" },
+      { id: 15, cliente_id: 3, produto_id: 5, quantidade: 1, data_pedido: "2026-12-08", status: "entregue" },
+      { id: 16, cliente_id: 6, produto_id: 10, quantidade: 2, data_pedido: "2026-12-10", status: "pendente" },
+    ],
+  };
+}
+
+const desafios = [
+  {
+    titulo: "Primeira consulta",
+    capitulo: "Cap. 3 · Query Primer",
+    texto: "Liste o <code>nome</code> e a <code>cidade</code> de todos os clientes.",
+    dica: "Use <code>SELECT nome, cidade FROM clientes;</code>",
+    solucao: "SELECT nome, cidade FROM clientes;",
+  },
+  {
+    titulo: "Filtrando com WHERE",
+    capitulo: "Cap. 4 · Filtering",
+    texto: "Liste o <code>nome</code> dos clientes que moram em <code>São Paulo</code>.",
+    dica: "Texto em SQL vai entre aspas simples: <code>WHERE cidade = 'São Paulo'</code>.",
+    solucao: "SELECT nome FROM clientes WHERE cidade = 'São Paulo';",
+  },
+  {
+    titulo: "Ordenando resultados",
+    capitulo: "Cap. 3 · ORDER BY",
+    texto: "Liste <code>nome</code> e <code>preco</code> dos produtos com preço maior que 100, do mais caro para o mais barato.",
+    dica: "<code>WHERE preco &gt; 100</code> filtra e <code>ORDER BY preco DESC</code> ordena do maior para o menor.",
+    solucao: "SELECT nome, preco FROM produtos WHERE preco > 100 ORDER BY preco DESC;",
+  },
+  {
+    titulo: "Busca por padrão com LIKE",
+    capitulo: "Cap. 4 · Matching Conditions",
+    texto: "Liste o <code>nome</code> dos clientes cujo nome começa com a letra <code>A</code>.",
+    dica: "O <code>%</code> é um curinga: <code>WHERE nome LIKE 'A%'</code>.",
+    solucao: "SELECT nome FROM clientes WHERE nome LIKE 'A%';",
+  },
+  {
+    titulo: "Intervalo com BETWEEN",
+    capitulo: "Cap. 4 · Range Conditions",
+    texto: "Liste <code>nome</code> e <code>idade</code> dos clientes com idade entre 25 e 35 anos.",
+    dica: "<code>WHERE idade BETWEEN 25 AND 35</code> inclui os dois extremos.",
+    solucao: "SELECT nome, idade FROM clientes WHERE idade BETWEEN 25 AND 35;",
+  },
+  {
+    titulo: "Lista de valores com IN",
+    capitulo: "Cap. 4 · Membership Conditions",
+    texto: "Liste <code>nome</code> e <code>cidade</code> dos clientes de Curitiba ou Salvador.",
+    dica: "Em vez de dois OR, use <code>WHERE cidade IN ('Curitiba', 'Salvador')</code>.",
+    solucao: "SELECT nome, cidade FROM clientes WHERE cidade IN ('Curitiba', 'Salvador');",
+  },
+  {
+    titulo: "Sem repetir: DISTINCT",
+    capitulo: "Cap. 3 · Removing Duplicates",
+    texto: "Liste as cidades dos clientes, sem repetir nenhuma.",
+    dica: "<code>SELECT DISTINCT cidade FROM clientes;</code>",
+    solucao: "SELECT DISTINCT cidade FROM clientes;",
+  },
+  {
+    titulo: "Juntando duas tabelas",
+    capitulo: "Cap. 5 · Querying Multiple Tables",
+    texto: "Liste o <code>nome</code> do cliente e a <code>quantidade</code> de cada pedido. A ligação é <code>pedidos.cliente_id = clientes.id</code>.",
+    dica: "<code>FROM pedidos JOIN clientes ON pedidos.cliente_id = clientes.id</code>. Como as duas tabelas têm <code>id</code>, qualifique as colunas quando precisar.",
+    solucao: "SELECT clientes.nome, pedidos.quantidade FROM pedidos JOIN clientes ON pedidos.cliente_id = clientes.id;",
+  },
+  {
+    titulo: "Juntando três tabelas",
+    capitulo: "Cap. 5 · Joining Three or More Tables",
+    texto: "Liste o nome do cliente, o nome do produto e a quantidade de cada pedido. Use apelidos: <code>AS cliente</code> e <code>AS produto</code>.",
+    dica: "Encadeie dois JOINs: pedidos → clientes e pedidos → produtos. Use <code>clientes.nome AS cliente</code> para renomear a coluna.",
+    solucao: "SELECT clientes.nome AS cliente, produtos.nome AS produto, pedidos.quantidade FROM pedidos JOIN clientes ON pedidos.cliente_id = clientes.id JOIN produtos ON pedidos.produto_id = produtos.id;",
+  },
+  {
+    titulo: "Contando com GROUP BY",
+    capitulo: "Cap. 8 · Grouping and Aggregates",
+    texto: "Conte quantos produtos existem em cada <code>categoria</code>. Nomeie a contagem como <code>total</code>.",
+    dica: "<code>SELECT categoria, COUNT(*) AS total FROM produtos GROUP BY categoria;</code>",
+    solucao: "SELECT categoria, COUNT(*) AS total FROM produtos GROUP BY categoria;",
+  },
+  {
+    titulo: "Média por grupo",
+    capitulo: "Cap. 8 · Aggregate Functions",
+    texto: "Calcule o preço médio dos produtos de cada <code>categoria</code>, chamando o resultado de <code>preco_medio</code>.",
+    dica: "A função de média é <code>AVG(preco)</code>, combinada com <code>GROUP BY categoria</code>.",
+    solucao: "SELECT categoria, AVG(preco) AS preco_medio FROM produtos GROUP BY categoria;",
+  },
+  {
+    titulo: "Filtrando grupos com HAVING",
+    capitulo: "Cap. 8 · Group Filter Conditions",
+    texto: "Liste as cidades que têm mais de 1 cliente, com a quantidade chamada de <code>total</code>.",
+    dica: "<code>WHERE</code> filtra linhas; <code>HAVING COUNT(*) &gt; 1</code> filtra grupos depois do GROUP BY.",
+    solucao: "SELECT cidade, COUNT(*) AS total FROM clientes GROUP BY cidade HAVING COUNT(*) > 1;",
+  },
+  {
+    titulo: "Top 5 mais caros",
+    capitulo: "Cap. 3 · ORDER BY + LIMIT",
+    texto: "Liste <code>nome</code> e <code>preco</code> dos 5 produtos mais caros.",
+    dica: "Ordene por <code>preco DESC</code> e corte com <code>LIMIT 5</code>.",
+    solucao: "SELECT nome, preco FROM produtos ORDER BY preco DESC LIMIT 5;",
+  },
+  {
+    titulo: "Somando por status",
+    capitulo: "Cap. 8 · SUM",
+    texto: "Some a <code>quantidade</code> de itens pedidos em cada <code>status</code>, chamando o resultado de <code>itens</code>.",
+    dica: "<code>SELECT status, SUM(quantidade) AS itens FROM pedidos GROUP BY status;</code>",
+    solucao: "SELECT status, SUM(quantidade) AS itens FROM pedidos GROUP BY status;",
+  },
+];
+
+/* ---------------- Tokenizador ---------------- */
+
+const PALAVRAS_CHAVE = new Set([
+  "SELECT", "FROM", "WHERE", "JOIN", "INNER", "ON", "GROUP", "BY", "HAVING",
+  "ORDER", "ASC", "DESC", "LIMIT", "DISTINCT", "AS", "AND", "OR", "NOT",
+  "LIKE", "IN", "BETWEEN", "IS", "NULL", "INSERT", "INTO", "VALUES",
+  "UPDATE", "SET", "DELETE",
+]);
+const AGREGACOES = new Set(["COUNT", "SUM", "AVG", "MIN", "MAX"]);
+
+function tokenizar(sql) {
+  const tokens = [];
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === "-" && sql[i + 1] === "-") { while (i < sql.length && sql[i] !== "\n") i++; continue; }
+    if (c === "'") {
+      let valor = "";
+      i++;
+      while (i < sql.length && sql[i] !== "'") { valor += sql[i]; i++; }
+      if (i >= sql.length) throw new Error("Texto sem aspas de fechamento. Use aspas simples, ex.: 'São Paulo'.");
+      i++;
+      tokens.push({ tipo: "texto", valor });
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(sql[i + 1] || ""))) {
+      let numero = "";
+      while (i < sql.length && /[0-9.]/.test(sql[i])) { numero += sql[i]; i++; }
+      tokens.push({ tipo: "numero", valor: Number(numero) });
+      continue;
+    }
+    if (/[A-Za-z_À-ÿ]/.test(c)) {
+      let palavra = "";
+      while (i < sql.length && /[A-Za-z0-9_À-ÿ]/.test(sql[i])) { palavra += sql[i]; i++; }
+      const maiuscula = palavra.toUpperCase();
+      if (PALAVRAS_CHAVE.has(maiuscula) || AGREGACOES.has(maiuscula)) {
+        tokens.push({ tipo: "chave", valor: maiuscula });
+      } else {
+        tokens.push({ tipo: "ident", valor: palavra.toLowerCase() });
+      }
+      continue;
+    }
+    const dois = sql.slice(i, i + 2);
+    if (["<=", ">=", "<>", "!="].includes(dois)) {
+      tokens.push({ tipo: "op", valor: dois === "<>" ? "!=" : dois });
+      i += 2;
+      continue;
+    }
+    if ("=<>(),;.*".includes(c)) {
+      tokens.push({ tipo: "op", valor: c });
+      i++;
+      continue;
+    }
+    throw new Error(`Caractere inesperado: "${c}".`);
+  }
+  tokens.push({ tipo: "fim", valor: "" });
+  return tokens;
+}
+
+/* ---------------- Parser ---------------- */
+
+class Parser {
+  constructor(tokens) { this.tokens = tokens; this.pos = 0; }
+  atual() { return this.tokens[this.pos]; }
+  avancar() { return this.tokens[this.pos++]; }
+  ehChave(palavra) { const t = this.atual(); return t.tipo === "chave" && t.valor === palavra; }
+  ehOp(op) { const t = this.atual(); return t.tipo === "op" && t.valor === op; }
+  aceitarChave(palavra) { if (this.ehChave(palavra)) { this.avancar(); return true; } return false; }
+  aceitarOp(op) { if (this.ehOp(op)) { this.avancar(); return true; } return false; }
+  esperarChave(palavra) {
+    if (!this.aceitarChave(palavra)) throw new Error(`Esperava ${palavra}, mas encontrei "${this.atual().valor || "fim da consulta"}".`);
+  }
+  esperarOp(op) {
+    if (!this.aceitarOp(op)) throw new Error(`Esperava "${op}", mas encontrei "${this.atual().valor || "fim da consulta"}".`);
+  }
+  esperarIdent(descricao) {
+    const t = this.atual();
+    if (t.tipo !== "ident") throw new Error(`Esperava ${descricao}, mas encontrei "${t.valor || "fim da consulta"}".`);
+    this.avancar();
+    return t.valor;
+  }
+
+  // coluna, tabela.coluna, tabela.* ou *
+  coluna() {
+    if (this.aceitarOp("*")) return { tipo: "estrela", tabela: null };
+    const primeira = this.esperarIdent("um nome de coluna");
+    if (this.aceitarOp(".")) {
+      if (this.aceitarOp("*")) return { tipo: "estrela", tabela: primeira };
+      const segunda = this.esperarIdent("um nome de coluna depois do ponto");
+      return { tipo: "coluna", tabela: primeira, nome: segunda };
+    }
+    return { tipo: "coluna", tabela: null, nome: primeira };
+  }
+
+  operando() {
+    const t = this.atual();
+    if (t.tipo === "texto") { this.avancar(); return { tipo: "literal", valor: t.valor }; }
+    if (t.tipo === "numero") { this.avancar(); return { tipo: "literal", valor: t.valor }; }
+    if (this.ehChave("NULL")) { this.avancar(); return { tipo: "literal", valor: null }; }
+    if (t.tipo === "chave" && AGREGACOES.has(t.valor)) return this.agregacao();
+    if (this.ehOp("-")) {
+      this.avancar();
+      const numero = this.atual();
+      if (numero.tipo !== "numero") throw new Error("Esperava um número depois do sinal de menos.");
+      this.avancar();
+      return { tipo: "literal", valor: -numero.valor };
+    }
+    return this.coluna();
+  }
+
+  agregacao() {
+    const funcao = this.avancar().valor; // COUNT, SUM, AVG, MIN, MAX
+    this.esperarOp("(");
+    let argumento;
+    if (this.aceitarOp("*")) {
+      if (funcao !== "COUNT") throw new Error(`Só COUNT aceita *. Use ${funcao}(coluna).`);
+      argumento = null;
+    } else {
+      argumento = this.coluna();
+    }
+    this.esperarOp(")");
+    return { tipo: "agregacao", funcao, argumento };
+  }
+
+  itemSelect() {
+    const t = this.atual();
+    let item;
+    if (t.tipo === "chave" && AGREGACOES.has(t.valor)) {
+      item = this.agregacao();
+    } else {
+      item = this.coluna();
+    }
+    let alias = null;
+    if (this.aceitarChave("AS")) {
+      alias = this.esperarIdent("um apelido depois de AS");
+    } else if (this.atual().tipo === "ident") {
+      alias = this.avancar().valor;
+    }
+    return { ...item, alias };
+  }
+
+  condicao() { return this.ou(); }
+
+  ou() {
+    let esquerda = this.e();
+    while (this.aceitarChave("OR")) {
+      esquerda = { tipo: "ou", esquerda, direita: this.e() };
+    }
+    return esquerda;
+  }
+
+  e() {
+    let esquerda = this.primaria();
+    while (this.aceitarChave("AND")) {
+      esquerda = { tipo: "e", esquerda, direita: this.primaria() };
+    }
+    return esquerda;
+  }
+
+  primaria() {
+    if (this.aceitarChave("NOT")) return { tipo: "nao", valor: this.primaria() };
+    if (this.aceitarOp("(")) {
+      const dentro = this.condicao();
+      this.esperarOp(")");
+      return dentro;
+    }
+    const esquerda = this.operando();
+
+    if (this.aceitarChave("IS")) {
+      const negado = this.aceitarChave("NOT");
+      this.esperarChave("NULL");
+      return { tipo: "ehNulo", esquerda, negado };
+    }
+    if (this.aceitarChave("LIKE")) {
+      return { tipo: "like", esquerda, direita: this.operando() };
+    }
+    if (this.aceitarChave("IN")) {
+      this.esperarOp("(");
+      const valores = [this.operando()];
+      while (this.aceitarOp(",")) valores.push(this.operando());
+      this.esperarOp(")");
+      return { tipo: "in", esquerda, valores };
+    }
+    if (this.aceitarChave("BETWEEN")) {
+      const minimo = this.operando();
+      this.esperarChave("AND");
+      const maximo = this.operando();
+      return { tipo: "between", esquerda, minimo, maximo };
+    }
+    const op = this.atual();
+    if (op.tipo === "op" && ["=", "!=", "<", ">", "<=", ">="].includes(op.valor)) {
+      this.avancar();
+      return { tipo: "comparacao", op: op.valor, esquerda, direita: this.operando() };
+    }
+    throw new Error(`Condição incompleta perto de "${this.atual().valor || "fim da consulta"}". Ex.: WHERE idade > 18.`);
+  }
+
+  select() {
+    this.esperarChave("SELECT");
+    const distinto = this.aceitarChave("DISTINCT");
+    const itens = [this.itemSelect()];
+    while (this.aceitarOp(",")) itens.push(this.itemSelect());
+
+    this.esperarChave("FROM");
+    const tabela = this.esperarIdent("o nome da tabela depois de FROM");
+
+    const joins = [];
+    while (this.ehChave("JOIN") || this.ehChave("INNER")) {
+      this.aceitarChave("INNER");
+      this.esperarChave("JOIN");
+      const tabelaJoin = this.esperarIdent("o nome da tabela do JOIN");
+      this.esperarChave("ON");
+      const condicaoJoin = this.condicao();
+      joins.push({ tabela: tabelaJoin, condicao: condicaoJoin });
+    }
+
+    let onde = null;
+    if (this.aceitarChave("WHERE")) onde = this.condicao();
+
+    let agrupar = [];
+    if (this.aceitarChave("GROUP")) {
+      this.esperarChave("BY");
+      agrupar.push(this.coluna());
+      while (this.aceitarOp(",")) agrupar.push(this.coluna());
+    }
+
+    let tendo = null;
+    if (this.aceitarChave("HAVING")) tendo = this.condicao();
+
+    let ordenar = [];
+    if (this.aceitarChave("ORDER")) {
+      this.esperarChave("BY");
+      do {
+        const coluna = this.coluna();
+        let direcao = "ASC";
+        if (this.aceitarChave("DESC")) direcao = "DESC";
+        else this.aceitarChave("ASC");
+        ordenar.push({ coluna, direcao });
+      } while (this.aceitarOp(","));
+    }
+
+    let limite = null;
+    if (this.aceitarChave("LIMIT")) {
+      const t = this.atual();
+      if (t.tipo !== "numero" || !Number.isInteger(t.valor) || t.valor < 0) {
+        throw new Error("LIMIT precisa de um número inteiro, ex.: LIMIT 5.");
+      }
+      this.avancar();
+      limite = t.valor;
+    }
+
+    return { tipo: "select", distinto, itens, tabela, joins, onde, agrupar, tendo, ordenar, limite };
+  }
+
+  insert() {
+    this.esperarChave("INSERT");
+    this.esperarChave("INTO");
+    const tabela = this.esperarIdent("o nome da tabela");
+    let colunas = null;
+    if (this.aceitarOp("(")) {
+      colunas = [this.esperarIdent("um nome de coluna")];
+      while (this.aceitarOp(",")) colunas.push(this.esperarIdent("um nome de coluna"));
+      this.esperarOp(")");
+    }
+    this.esperarChave("VALUES");
+    const linhas = [];
+    do {
+      this.esperarOp("(");
+      const valores = [this.operando()];
+      while (this.aceitarOp(",")) valores.push(this.operando());
+      this.esperarOp(")");
+      linhas.push(valores);
+    } while (this.aceitarOp(","));
+    return { tipo: "insert", tabela, colunas, linhas };
+  }
+
+  update() {
+    this.esperarChave("UPDATE");
+    const tabela = this.esperarIdent("o nome da tabela");
+    this.esperarChave("SET");
+    const atribuicoes = [];
+    do {
+      const coluna = this.esperarIdent("o nome da coluna");
+      this.esperarOp("=");
+      atribuicoes.push({ coluna, valor: this.operando() });
+    } while (this.aceitarOp(","));
+    let onde = null;
+    if (this.aceitarChave("WHERE")) onde = this.condicao();
+    return { tipo: "update", tabela, atribuicoes, onde };
+  }
+
+  delete() {
+    this.esperarChave("DELETE");
+    this.esperarChave("FROM");
+    const tabela = this.esperarIdent("o nome da tabela");
+    let onde = null;
+    if (this.aceitarChave("WHERE")) onde = this.condicao();
+    return { tipo: "delete", tabela, onde };
+  }
+
+  comando() {
+    let resultado;
+    if (this.ehChave("SELECT")) resultado = this.select();
+    else if (this.ehChave("INSERT")) resultado = this.insert();
+    else if (this.ehChave("UPDATE")) resultado = this.update();
+    else if (this.ehChave("DELETE")) resultado = this.delete();
+    else throw new Error("Comece com SELECT, INSERT, UPDATE ou DELETE.");
+    this.aceitarOp(";");
+    if (this.atual().tipo !== "fim") {
+      throw new Error(`Não entendi a parte "${this.atual().valor}". Confira a sintaxe da consulta.`);
+    }
+    return resultado;
+  }
+}
+
+/* ---------------- Execução ---------------- */
+
+function linhasQualificadas(banco, tabela) {
+  if (!Object.prototype.hasOwnProperty.call(banco, tabela)) {
+    const tabelas = Object.keys(banco).join(", ");
+    throw new Error(`Tabela "${tabela}" não existe. Tabelas disponíveis: ${tabelas}.`);
+  }
+  return banco[tabela].map((linha) => {
+    const qualificada = {};
+    for (const [coluna, valor] of Object.entries(linha)) {
+      qualificada[`${tabela}.${coluna}`] = valor;
+    }
+    return qualificada;
+  });
+}
+
+function valorColuna(linha, coluna) {
+  if (coluna.tabela) {
+    const chave = `${coluna.tabela}.${coluna.nome}`;
+    if (!(chave in linha)) throw new Error(`Coluna "${chave}" não existe nesta consulta.`);
+    return linha[chave];
+  }
+  const candidatas = Object.keys(linha).filter((chave) => chave.endsWith(`.${coluna.nome}`));
+  if (candidatas.length === 0) throw new Error(`Coluna "${coluna.nome}" não existe nesta consulta.`);
+  if (candidatas.length > 1) {
+    throw new Error(`Coluna "${coluna.nome}" é ambígua (existe em ${candidatas.map((c) => c.split(".")[0]).join(" e ")}). Escreva tabela.${coluna.nome}.`);
+  }
+  return linha[candidatas[0]];
+}
+
+function valorOperando(operando, linha, grupo) {
+  if (operando.tipo === "literal") return operando.valor;
+  if (operando.tipo === "coluna") return valorColuna(linha, operando);
+  if (operando.tipo === "agregacao") return valorAgregacao(operando, grupo || [linha]);
+  throw new Error("Expressão não suportada aqui.");
+}
+
+function valorAgregacao(agregacao, grupo) {
+  const { funcao, argumento } = agregacao;
+  if (funcao === "COUNT" && !argumento) return grupo.length;
+  const valores = grupo
+    .map((linha) => valorColuna(linha, argumento))
+    .filter((valor) => valor !== null && valor !== undefined);
+  if (funcao === "COUNT") return valores.length;
+  if (valores.length === 0) return null;
+  if (funcao === "SUM") return valores.reduce((soma, v) => soma + Number(v), 0);
+  if (funcao === "AVG") return valores.reduce((soma, v) => soma + Number(v), 0) / valores.length;
+  if (funcao === "MIN") return valores.reduce((a, b) => (b < a ? b : a));
+  if (funcao === "MAX") return valores.reduce((a, b) => (b > a ? b : a));
+  throw new Error(`Função ${funcao} não suportada.`);
+}
+
+function comparar(a, op, b) {
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  switch (op) {
+    case "=": return a === b || String(a) === String(b);
+    case "!=": return !(a === b || String(a) === String(b));
+    case "<": return a < b;
+    case ">": return a > b;
+    case "<=": return a <= b;
+    case ">=": return a >= b;
+    default: return false;
+  }
+}
+
+function avaliar(condicao, linha, grupo) {
+  switch (condicao.tipo) {
+    case "e": return avaliar(condicao.esquerda, linha, grupo) && avaliar(condicao.direita, linha, grupo);
+    case "ou": return avaliar(condicao.esquerda, linha, grupo) || avaliar(condicao.direita, linha, grupo);
+    case "nao": return !avaliar(condicao.valor, linha, grupo);
+    case "comparacao":
+      return comparar(
+        valorOperando(condicao.esquerda, linha, grupo),
+        condicao.op,
+        valorOperando(condicao.direita, linha, grupo)
+      );
+    case "like": {
+      const texto = String(valorOperando(condicao.esquerda, linha, grupo) ?? "");
+      const padrao = String(valorOperando(condicao.direita, linha, grupo) ?? "");
+      const regex = new RegExp(
+        "^" + padrao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".") + "$",
+        "i"
+      );
+      return regex.test(texto);
+    }
+    case "in": {
+      const valor = valorOperando(condicao.esquerda, linha, grupo);
+      return condicao.valores.some((item) => comparar(valor, "=", valorOperando(item, linha, grupo)));
+    }
+    case "between": {
+      const valor = valorOperando(condicao.esquerda, linha, grupo);
+      return comparar(valor, ">=", valorOperando(condicao.minimo, linha, grupo)) &&
+             comparar(valor, "<=", valorOperando(condicao.maximo, linha, grupo));
+    }
+    case "ehNulo": {
+      const valor = valorOperando(condicao.esquerda, linha, grupo);
+      const ehNulo = valor === null || valor === undefined;
+      return condicao.negado ? !ehNulo : ehNulo;
+    }
+    default:
+      throw new Error("Condição não suportada.");
+  }
+}
+
+function nomeItem(item) {
+  if (item.alias) return item.alias;
+  if (item.tipo === "agregacao") {
+    return `${item.funcao}(${item.argumento ? item.argumento.nome : "*"})`;
+  }
+  return item.nome;
+}
+
+function expandirItens(itens, linhaExemplo) {
+  const expandidos = [];
+  for (const item of itens) {
+    if (item.tipo === "estrela") {
+      const chaves = Object.keys(linhaExemplo).filter(
+        (chave) => !item.tabela || chave.startsWith(`${item.tabela}.`)
+      );
+      if (chaves.length === 0) throw new Error("Nada para selecionar com * nesta consulta.");
+      for (const chave of chaves) {
+        const [tabela, nome] = chave.split(".");
+        expandidos.push({ tipo: "coluna", tabela, nome, alias: null });
+      }
+    } else {
+      expandidos.push(item);
+    }
+  }
+  return expandidos;
+}
+
+function executarSelect(comando, banco) {
+  let linhas = linhasQualificadas(banco, comando.tabela);
+
+  for (const join of comando.joins) {
+    const linhasJoin = linhasQualificadas(banco, join.tabela);
+    const combinadas = [];
+    for (const esquerda of linhas) {
+      for (const direita of linhasJoin) {
+        const combinada = { ...esquerda, ...direita };
+        if (avaliar(join.condicao, combinada)) combinadas.push(combinada);
+      }
+    }
+    linhas = combinadas;
+  }
+
+  if (comando.onde) linhas = linhas.filter((linha) => avaliar(comando.onde, linha));
+
+  const temAgregacao = comando.itens.some((item) => item.tipo === "agregacao");
+  const agrupando = comando.agrupar.length > 0 || temAgregacao;
+
+  let grupos;
+  if (agrupando) {
+    const mapa = new Map();
+    for (const linha of linhas) {
+      const chave = comando.agrupar.map((coluna) => String(valorColuna(linha, coluna))).join("\u0001");
+      if (!mapa.has(chave)) mapa.set(chave, []);
+      mapa.get(chave).push(linha);
+    }
+    grupos = [...mapa.values()];
+    if (grupos.length === 0 && comando.agrupar.length === 0) grupos = [[]];
+  } else {
+    grupos = linhas.map((linha) => [linha]);
+  }
+
+  if (comando.tendo) {
+    grupos = grupos.filter((grupo) => grupo.length > 0 && avaliar(comando.tendo, grupo[0], grupo));
+  }
+
+  const linhaExemplo = grupos.find((grupo) => grupo.length > 0)?.[0] || linhasQualificadas(banco, comando.tabela)[0] || {};
+  const itens = expandirItens(comando.itens, linhaExemplo);
+  const colunas = itens.map(nomeItem);
+
+  let resultado = grupos.map((grupo) => {
+    const linha = grupo[0] || {};
+    const valores = itens.map((item) =>
+      item.tipo === "agregacao" ? valorAgregacao(item, grupo) : valorColuna(linha, item)
+    );
+    return { valores, linha, grupo };
+  });
+
+  if (comando.distinto) {
+    const vistos = new Set();
+    resultado = resultado.filter(({ valores }) => {
+      const chave = JSON.stringify(valores);
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+  }
+
+  if (comando.ordenar.length > 0) {
+    resultado.sort((a, b) => {
+      for (const { coluna, direcao } of comando.ordenar) {
+        const indiceAlias = colunas.indexOf(coluna.nome);
+        const va = !coluna.tabela && indiceAlias >= 0 ? a.valores[indiceAlias] : valorColuna(a.linha, coluna);
+        const vb = !coluna.tabela && indiceAlias >= 0 ? b.valores[indiceAlias] : valorColuna(b.linha, coluna);
+        if (va < vb) return direcao === "DESC" ? 1 : -1;
+        if (va > vb) return direcao === "DESC" ? -1 : 1;
+      }
+      return 0;
+    });
+  }
+
+  if (comando.limite !== null) resultado = resultado.slice(0, comando.limite);
+
+  return {
+    colunas,
+    linhas: resultado.map(({ valores }) => valores),
+    mensagem: `${resultado.length} linha(s) retornada(s).`,
+  };
+}
+
+function executarInsert(comando, banco) {
+  if (!Object.prototype.hasOwnProperty.call(banco, comando.tabela)) {
+    throw new Error(`Tabela "${comando.tabela}" não existe.`);
+  }
+  const tabela = banco[comando.tabela];
+  const colunasTabela = tabela.length > 0 ? Object.keys(tabela[0]) : comando.colunas;
+  const colunas = comando.colunas || colunasTabela;
+  let inseridas = 0;
+  for (const valores of comando.linhas) {
+    if (valores.length !== colunas.length) {
+      throw new Error(`Você informou ${colunas.length} coluna(s), mas ${valores.length} valor(es).`);
+    }
+    const nova = {};
+    for (const coluna of colunasTabela) nova[coluna] = null;
+    colunas.forEach((coluna, i) => {
+      if (!colunasTabela.includes(coluna)) throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
+      nova[coluna] = valorOperando(valores[i], {});
+    });
+    if (nova.id === null || nova.id === undefined) {
+      nova.id = tabela.reduce((maior, linha) => Math.max(maior, linha.id || 0), 0) + 1;
+    }
+    tabela.push(nova);
+    inseridas++;
+  }
+  return { colunas: [], linhas: [], mensagem: `${inseridas} linha(s) inserida(s) em ${comando.tabela}.` };
+}
+
+function linhasParaCondicao(banco, tabela) {
+  return banco[tabela].map((linha, indice) => {
+    const qualificada = {};
+    for (const [coluna, valor] of Object.entries(linha)) qualificada[`${tabela}.${coluna}`] = valor;
+    return { indice, qualificada };
+  });
+}
+
+function executarUpdate(comando, banco) {
+  if (!Object.prototype.hasOwnProperty.call(banco, comando.tabela)) {
+    throw new Error(`Tabela "${comando.tabela}" não existe.`);
+  }
+  let alteradas = 0;
+  for (const { indice, qualificada } of linhasParaCondicao(banco, comando.tabela)) {
+    if (!comando.onde || avaliar(comando.onde, qualificada)) {
+      for (const { coluna, valor } of comando.atribuicoes) {
+        if (!(coluna in banco[comando.tabela][indice])) {
+          throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
+        }
+        banco[comando.tabela][indice][coluna] = valorOperando(valor, qualificada);
+      }
+      alteradas++;
+    }
+  }
+  return { colunas: [], linhas: [], mensagem: `${alteradas} linha(s) atualizada(s) em ${comando.tabela}.` };
+}
+
+function executarDelete(comando, banco) {
+  if (!Object.prototype.hasOwnProperty.call(banco, comando.tabela)) {
+    throw new Error(`Tabela "${comando.tabela}" não existe.`);
+  }
+  const antes = banco[comando.tabela].length;
+  const manter = new Set(
+    linhasParaCondicao(banco, comando.tabela)
+      .filter(({ qualificada }) => comando.onde && !avaliar(comando.onde, qualificada))
+      .map(({ indice }) => indice)
+  );
+  banco[comando.tabela] = comando.onde
+    ? banco[comando.tabela].filter((_, indice) => manter.has(indice))
+    : [];
+  const removidas = antes - banco[comando.tabela].length;
+  return { colunas: [], linhas: [], mensagem: `${removidas} linha(s) removida(s) de ${comando.tabela}.` };
+}
+
+function executarSQL(sql, banco) {
+  const texto = String(sql || "").trim();
+  if (!texto) throw new Error("Escreva uma consulta primeiro. Ex.: SELECT * FROM clientes;");
+  const comando = new Parser(tokenizar(texto)).comando();
+  switch (comando.tipo) {
+    case "select": return executarSelect(comando, banco);
+    case "insert": return executarInsert(comando, banco);
+    case "update": return executarUpdate(comando, banco);
+    case "delete": return executarDelete(comando, banco);
+    default: throw new Error("Comando não suportado.");
+  }
+}
+
+function normalizarValor(valor) {
+  if (typeof valor === "number") return Math.round(valor * 100) / 100;
+  return valor;
+}
+
+function resultadosIguais(a, b, ordenado) {
+  if (a.colunas.length !== b.colunas.length) return false;
+  const normalizar = (linhas) => linhas.map((linha) => JSON.stringify(linha.map(normalizarValor)));
+  const linhasA = normalizar(a.linhas);
+  const linhasB = normalizar(b.linhas);
+  if (linhasA.length !== linhasB.length) return false;
+  if (ordenado) return linhasA.every((linha, i) => linha === linhasB[i]);
+  const ordenadasA = [...linhasA].sort();
+  const ordenadasB = [...linhasB].sort();
+  return ordenadasA.every((linha, i) => linha === ordenadasB[i]);
+}
+
+/* ---------------- Interface (só no navegador) ---------------- */
+
+if (typeof document !== "undefined") {
+  let banco = bancoInicial();
+  let desafioAtual = 0; // -1 = modo livre
+  let concluidos = new Set(JSON.parse(localStorage.getItem("sql-na-pratica-concluidos") || "[]"));
+
+  const el = (id) => document.querySelector(id);
+  const editor = el("#editor");
+  const feedback = el("#feedback");
+
+  function mostrarFeedback(texto, tipo) {
+    feedback.textContent = texto;
+    feedback.className = `feedback ${tipo || ""}`;
+  }
+
+  function atualizarPlacar() {
+    el("#xp").textContent = concluidos.size * 10;
+    el("#feitos").textContent = `${concluidos.size}/${desafios.length}`;
+    el("#barraProgresso").style.width = `${(concluidos.size / desafios.length) * 100}%`;
+  }
+
+  function renderizarDesafios() {
+    const lista = el("#listaDesafios");
+    lista.innerHTML = "";
+    desafios.forEach((desafio, indice) => {
+      const item = document.createElement("li");
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = [
+        indice === desafioAtual ? "ativo" : "",
+        concluidos.has(indice) ? "concluido" : "",
+      ].join(" ").trim();
+      botao.innerHTML = `${indice + 1}. ${desafio.titulo}<small>${desafio.capitulo}</small>`;
+      botao.addEventListener("click", () => selecionarDesafio(indice));
+      item.append(botao);
+      lista.append(item);
+    });
+  }
+
+  function renderizarSchema() {
+    const schema = el("#schema");
+    schema.innerHTML = "";
+    for (const [tabela, linhas] of Object.entries(banco)) {
+      const bloco = document.createElement("div");
+      bloco.className = "tabela-schema";
+      const colunas = linhas.length > 0 ? Object.keys(linhas[0]).join(", ") : "(vazia)";
+      bloco.innerHTML = `<strong>${tabela}</strong> <span>(${linhas.length} linhas)</span><p>${colunas}</p>`;
+      schema.append(bloco);
+    }
+  }
+
+  function selecionarDesafio(indice) {
+    desafioAtual = indice;
+    const desafio = desafios[indice];
+    el("#desafioCapitulo").textContent = desafio.capitulo;
+    el("#desafioTitulo").textContent = `${indice + 1}. ${desafio.titulo}`;
+    el("#desafioTexto").innerHTML = desafio.texto;
+    el("#dica").hidden = true;
+    el("#dica").innerHTML = desafio.dica;
+    mostrarFeedback("", "");
+    renderizarDesafios();
+  }
+
+  function modoLivre() {
+    desafioAtual = -1;
+    el("#desafioCapitulo").textContent = "Modo livre";
+    el("#desafioTitulo").textContent = "Experimente à vontade";
+    el("#desafioTexto").innerHTML =
+      "Teste qualquer consulta: <code>SELECT</code>, <code>JOIN</code>, <code>GROUP BY</code>, " +
+      "<code>INSERT</code>, <code>UPDATE</code> e <code>DELETE</code>. " +
+      "Ex.: <code>SELECT * FROM produtos ORDER BY preco;</code>";
+    el("#dica").hidden = true;
+    mostrarFeedback("", "");
+    renderizarDesafios();
+  }
+
+  function formatarValor(valor) {
+    if (valor === null || valor === undefined) return "NULL";
+    if (typeof valor === "number" && !Number.isInteger(valor)) return valor.toFixed(2);
+    return String(valor);
+  }
+
+  function mostrarResultado(resultado) {
+    const wrap = el("#resultadoWrap");
+    el("#resumoResultado").textContent = resultado.mensagem ? `· ${resultado.mensagem}` : "";
+    if (resultado.colunas.length === 0) {
+      wrap.innerHTML = `<p class="vazio">${resultado.mensagem}</p>`;
+      return;
+    }
+    const tabela = document.createElement("table");
+    const cabecalho = document.createElement("thead");
+    cabecalho.innerHTML = `<tr>${resultado.colunas.map((c) => `<th>${c}</th>`).join("")}</tr>`;
+    const corpo = document.createElement("tbody");
+    for (const linha of resultado.linhas) {
+      const tr = document.createElement("tr");
+      for (const valor of linha) {
+        const td = document.createElement("td");
+        td.textContent = formatarValor(valor);
+        tr.append(td);
+      }
+      corpo.append(tr);
+    }
+    tabela.append(cabecalho, corpo);
+    wrap.innerHTML = "";
+    wrap.append(tabela);
+    if (resultado.linhas.length === 0) {
+      wrap.insertAdjacentHTML("beforeend", '<p class="vazio">Nenhuma linha encontrada.</p>');
+    }
+  }
+
+  function executar() {
+    try {
+      const resultado = executarSQL(editor.value, banco);
+      mostrarResultado(resultado);
+      mostrarFeedback(`✓ ${resultado.mensagem}`, "ok");
+      renderizarSchema();
+      return resultado;
+    } catch (erro) {
+      mostrarFeedback(`⚠ ${erro.message}`, "erro");
+      return null;
+    }
+  }
+
+  function verificar() {
+    if (desafioAtual < 0) {
+      mostrarFeedback("Você está no modo livre. Escolha um desafio na lista para verificar a resposta.", "info");
+      return;
+    }
+    const desafio = desafios[desafioAtual];
+    try {
+      const bancoLimpo = bancoInicial();
+      const esperado = executarSQL(desafio.solucao, bancoLimpo);
+      const obtido = executarSQL(editor.value, bancoInicial());
+      mostrarResultado(obtido);
+      const ordenado = /order\s+by/i.test(desafio.solucao);
+      if (resultadosIguais(obtido, esperado, ordenado)) {
+        const jaTinha = concluidos.has(desafioAtual);
+        concluidos.add(desafioAtual);
+        localStorage.setItem("sql-na-pratica-concluidos", JSON.stringify([...concluidos]));
+        atualizarPlacar();
+        renderizarDesafios();
+        mostrarFeedback(
+          jaTinha
+            ? "✓ Correto de novo! Esse desafio já estava concluído."
+            : `🎉 Correto! +10 XP. ${concluidos.size === desafios.length ? "Você completou todos os desafios!" : "Escolha o próximo na lista."}`,
+          "ok"
+        );
+      } else {
+        mostrarFeedback(
+          `Quase! Sua consulta retornou ${obtido.linhas.length} linha(s) e ${obtido.colunas.length} coluna(s); ` +
+          `o esperado é ${esperado.linhas.length} linha(s) e ${esperado.colunas.length} coluna(s). Confira a dica e tente de novo.`,
+          "erro"
+        );
+      }
+    } catch (erro) {
+      mostrarFeedback(`⚠ ${erro.message}`, "erro");
+    }
+  }
+
+  el("#btnExecutar").addEventListener("click", executar);
+  el("#btnVerificar").addEventListener("click", verificar);
+  el("#btnLimpar").addEventListener("click", () => { editor.value = ""; editor.focus(); });
+  el("#btnDica").addEventListener("click", () => {
+    if (desafioAtual >= 0) el("#dica").hidden = !el("#dica").hidden;
+  });
+  el("#btnSolucao").addEventListener("click", () => {
+    if (desafioAtual >= 0) {
+      editor.value = desafios[desafioAtual].solucao;
+      mostrarFeedback("Solução colocada no editor. Execute, entenda cada parte e depois tente escrever do seu jeito.", "info");
+    }
+  });
+  el("#btnLivre").addEventListener("click", modoLivre);
+  el("#btnResetBanco").addEventListener("click", () => {
+    banco = bancoInicial();
+    renderizarSchema();
+    mostrarFeedback("Banco restaurado para os dados originais.", "info");
+  });
+  editor.addEventListener("keydown", (evento) => {
+    if ((evento.ctrlKey || evento.metaKey) && evento.key === "Enter") {
+      evento.preventDefault();
+      executar();
+    }
+    if (evento.key === "Tab") {
+      evento.preventDefault();
+      const inicio = editor.selectionStart;
+      editor.setRangeText("  ", inicio, editor.selectionEnd, "end");
+    }
+  });
+
+  selecionarDesafio(0);
+  renderizarSchema();
+  atualizarPlacar();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { bancoInicial, desafios, executarSQL, resultadosIguais };
+}
