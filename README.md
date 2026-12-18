@@ -6,12 +6,14 @@ A trilha de estudos segue a estrutura de capítulos do livro *Learning SQL* (Ala
 
 ## O que o projeto faz
 
-- 🎯 **20 desafios** organizados por capítulo, com dica, solução e **correção automática** comparando o resultado da sua consulta com o esperado
+- 🎯 **24 desafios** organizados por capítulo, com dica, solução e **correção automática** comparando o resultado da sua consulta com o esperado
 - 🏆 XP, barra de progresso e desafios concluídos salvos no navegador (`localStorage`)
 - 🧪 **Modo livre** para experimentar qualquer consulta
 - 🔍 Suporta `SELECT` com `DISTINCT`, apelidos (`AS`), `JOIN` (inclusive 3 tabelas), `LEFT`/`RIGHT JOIN`, `WHERE` com `AND`/`OR`/`NOT`, `LIKE`, `IN`, `BETWEEN`, `IS NULL`, `GROUP BY`, `HAVING`, `ORDER BY` e `LIMIT`
 - 🪆 Subqueries com `IN`, subquery escalar (ex.: acima da média) e `EXISTS` correlacionada
 - 🔀 Lógica condicional com `CASE WHEN ... THEN ... ELSE ... END` (forma pesquisada e simples)
+- 🧩 Operações de conjunto: `UNION`, `UNION ALL`, `INTERSECT` e `EXCEPT`
+- 🔤 Funções de texto, número e data: `UPPER`, `LOWER`, `LENGTH`, `CONCAT`, `SUBSTRING`, `ROUND`, `ABS`, `YEAR`, `MONTH` e `DAY`
 - 🧮 Agregações: `COUNT`, `SUM`, `AVG`, `MIN` e `MAX`
 - ✏️ `INSERT`, `UPDATE` e `DELETE` no banco em memória, com botão para restaurar os dados
 - 💬 Mensagens de erro em português que explicam o problema (ex.: coluna ambígua em JOIN)
@@ -75,18 +77,21 @@ sql-na-pratica/
 | 3 | Query Primer | desafios 1, 3, 7 e 13 |
 | 4 | Filtering | desafios 2, 4, 5 e 6 |
 | 5 | Querying Multiple Tables | desafios 8 e 9 |
+| 6 | Working with Sets | desafios 21 e 22 |
+| 7 | Data Generation, Manipulation, and Conversion | desafios 23 e 24 |
 | 8 | Grouping and Aggregates | desafios 10, 11, 12 e 14 |
 | 9 | Subqueries | desafios 15 e 16 |
 | 10 | Joins Revisited | desafios 17 e 18 |
 | 11 | Conditional Logic | desafios 19 e 20 |
-| 6, 7, 12–18 | Sets, funções, transações, índices, views, analytic functions… | próximos passos |
+| 12–18 | Transações, índices, views, analytic functions… | próximos passos |
 
 ## Ideias para evoluir
 
 - [x] Subqueries (`WHERE id IN (SELECT ...)`) — Cap. 9
 - [x] `LEFT JOIN` — Cap. 10
 - [x] `CASE WHEN` — Cap. 11
-- [ ] Funções de texto e data — Cap. 7
+- [x] Operações de conjunto (`UNION`, `INTERSECT`, `EXCEPT`) — Cap. 6
+- [x] Funções de texto e data — Cap. 7
 - [ ] Mais desafios e um modo "prova" com tempo
 
 ---

@@ -111,3 +111,55 @@ test("CASE simples traduz o status (cap. 11)", () => {
   assert.deepEqual(r.linhas[7], [8, "cancelado"]);
   assert.deepEqual(r.linhas[15], [16, "aguardando"]);
 });
+
+test("UNION remove duplicadas (cap. 6)", () => {
+  const r = executarSQL(desafios[20].solucao, bancoInicial());
+  assert.equal(r.linhas.length, 6);
+  assert.equal(new Set(r.linhas.map((l) => l[0])).size, 6);
+});
+
+test("INTERSECT devolve só quem está nos dois lados (cap. 6)", () => {
+  const r = executarSQL(desafios[21].solucao, bancoInicial());
+  assert.deepEqual(r.linhas, [["Carla Mendes"]]);
+});
+
+test("UNION ALL mantém duplicadas e EXCEPT subtrai (cap. 6)", () => {
+  const todos = executarSQL(
+    "SELECT cidade FROM clientes WHERE cidade = 'Santos' UNION ALL SELECT cidade FROM clientes WHERE cidade = 'Santos';",
+    bancoInicial()
+  );
+  assert.equal(todos.linhas.length, 2);
+  const resto = executarSQL(
+    "SELECT nome FROM clientes WHERE cidade = 'São Paulo' EXCEPT SELECT nome FROM clientes WHERE idade > 30 ORDER BY nome;",
+    bancoInicial()
+  );
+  assert.deepEqual(resto.linhas, [["Ana Souza"], ["Felipe Alves"], ["Helder Costa"]]);
+});
+
+test("UNION com colunas diferentes gera erro explicativo (cap. 6)", () => {
+  assert.throws(
+    () => executarSQL("SELECT nome, idade FROM clientes UNION SELECT nome FROM clientes;", bancoInicial()),
+    /mesmo número de colunas/
+  );
+});
+
+test("funções de texto UPPER e LENGTH (cap. 7)", () => {
+  const r = executarSQL(desafios[22].solucao, bancoInicial());
+  assert.deepEqual(r.colunas, ["nome_maiusculo", "letras"]);
+  assert.deepEqual(r.linhas[0], ["ANA SOUZA", 9]);
+});
+
+test("funções de data YEAR e MONTH (cap. 7)", () => {
+  const r = executarSQL(desafios[23].solucao, bancoInicial());
+  assert.equal(r.linhas.length, 16);
+  assert.deepEqual(r.linhas[0], [1, 2026, 11]);
+  assert.deepEqual(r.linhas[15], [16, 2026, 12]);
+});
+
+test("CONCAT e ROUND no modo livre (cap. 7)", () => {
+  const r = executarSQL(
+    "SELECT CONCAT(nome, '!') AS rotulo, ROUND(preco) AS preco_redondo FROM produtos ORDER BY preco DESC LIMIT 1;",
+    bancoInicial()
+  );
+  assert.deepEqual(r.linhas, [["Cadeira Gamer!", 1300]]);
+});

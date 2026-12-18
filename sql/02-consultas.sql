@@ -122,3 +122,25 @@ SELECT
     ELSE 'cancelado'
   END AS situacao
 FROM pedidos;
+
+-- Cap. 6 · Working with Sets: UNION, INTERSECT, EXCEPT
+SELECT nome FROM clientes WHERE cidade = 'São Paulo'
+UNION
+SELECT nome FROM clientes WHERE idade > 35;
+
+SELECT nome FROM clientes WHERE cidade = 'São Paulo'
+INTERSECT
+SELECT nome FROM clientes WHERE idade > 30;
+
+SELECT nome FROM clientes WHERE cidade = 'São Paulo'
+EXCEPT
+SELECT nome FROM clientes WHERE idade > 30;
+
+-- Cap. 7 · Funções de texto, número e data
+SELECT UPPER(nome) AS nome_maiusculo, LENGTH(nome) AS letras
+FROM clientes;
+
+SELECT id, YEAR(data_pedido) AS ano, MONTH(data_pedido) AS mes
+FROM pedidos;
+
+SELECT CONCAT(nome, ' - ', cidade) AS rotulo FROM clientes;

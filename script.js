@@ -6,7 +6,10 @@
    Suporta: SELECT (DISTINCT, aliases, JOIN e LEFT/RIGHT JOIN,
    WHERE, GROUP BY, HAVING, ORDER BY, LIMIT), subqueries
    (IN, escalar e EXISTS correlacionada), CASE WHEN, agregações
-   (COUNT, SUM, AVG, MIN, MAX), INSERT, UPDATE e DELETE —
+   (COUNT, SUM, AVG, MIN, MAX), operações de conjunto (UNION,
+   UNION ALL, INTERSECT, EXCEPT), funções escalares (UPPER, LOWER,
+   LENGTH, CONCAT, SUBSTRING, ROUND, ABS, YEAR, MONTH, DAY),
+   INSERT, UPDATE e DELETE —
    sobre um banco em memória.
    ============================================================ */
 
@@ -202,6 +205,34 @@ const desafios = [
     dica: "Na forma simples, o CASE compara uma coluna só: <code>CASE status WHEN 'entregue' THEN 'concluído' ... ELSE 'cancelado' END AS situacao</code>.",
     solucao: "SELECT id, CASE status WHEN 'entregue' THEN 'concluído' WHEN 'enviado' THEN 'a caminho' WHEN 'pendente' THEN 'aguardando' ELSE 'cancelado' END AS situacao FROM pedidos;",
   },
+  {
+    titulo: "Unindo resultados com UNION",
+    capitulo: "Cap. 6 · Working with Sets",
+    texto: "Liste o <code>nome</code> dos clientes que moram em <code>São Paulo</code> <strong>ou</strong> têm mais de 35 anos, sem repetir ninguém. Use <code>UNION</code> entre duas consultas.",
+    dica: "Cada lado do <code>UNION</code> é um SELECT completo com o mesmo número de colunas; o UNION já remove as duplicadas (quem é de São Paulo e tem mais de 35 aparece uma vez só).",
+    solucao: "SELECT nome FROM clientes WHERE cidade = 'São Paulo' UNION SELECT nome FROM clientes WHERE idade > 35;",
+  },
+  {
+    titulo: "Só quem está nos dois: INTERSECT",
+    capitulo: "Cap. 6 · The intersect Operator",
+    texto: "Liste o <code>nome</code> dos clientes que moram em <code>São Paulo</code> <strong>e</strong> têm mais de 30 anos, usando <code>INTERSECT</code> entre duas consultas.",
+    dica: "O <code>INTERSECT</code> devolve só as linhas que aparecem nos dois lados: um SELECT filtra a cidade, o outro filtra a idade.",
+    solucao: "SELECT nome FROM clientes WHERE cidade = 'São Paulo' INTERSECT SELECT nome FROM clientes WHERE idade > 30;",
+  },
+  {
+    titulo: "Funções de texto: UPPER e LENGTH",
+    capitulo: "Cap. 7 · String Functions",
+    texto: "Liste o nome de cada cliente em maiúsculas como <code>nome_maiusculo</code> e quantas letras o nome tem como <code>letras</code>.",
+    dica: "<code>UPPER(nome)</code> transforma o texto e <code>LENGTH(nome)</code> conta os caracteres, incluindo o espaço.",
+    solucao: "SELECT UPPER(nome) AS nome_maiusculo, LENGTH(nome) AS letras FROM clientes;",
+  },
+  {
+    titulo: "Funções de data: YEAR e MONTH",
+    capitulo: "Cap. 7 · Temporal Functions",
+    texto: "Liste o <code>id</code> de cada pedido, o ano da <code>data_pedido</code> como <code>ano</code> e o mês como <code>mes</code>.",
+    dica: "Datas guardadas como <code>'2026-11-02'</code> podem ser quebradas com <code>YEAR(data_pedido)</code> e <code>MONTH(data_pedido)</code>.",
+    solucao: "SELECT id, YEAR(data_pedido) AS ano, MONTH(data_pedido) AS mes FROM pedidos;",
+  },
 ];
 
 /* ---------------- Tokenizador ---------------- */
@@ -212,8 +243,10 @@ const PALAVRAS_CHAVE = new Set([
   "AND", "OR", "NOT", "LIKE", "IN", "BETWEEN", "IS", "NULL", "EXISTS",
   "CASE", "WHEN", "THEN", "ELSE", "END",
   "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE",
+  "UNION", "INTERSECT", "EXCEPT", "ALL",
 ]);
 const AGREGACOES = new Set(["COUNT", "SUM", "AVG", "MIN", "MAX"]);
+const FUNCOES = new Set(["UPPER", "LOWER", "LENGTH", "CHAR_LENGTH", "CONCAT", "SUBSTRING", "ROUND", "ABS", "YEAR", "MONTH", "DAY"]);
 
 function tokenizar(sql) {
   const tokens = [];
@@ -335,6 +368,7 @@ class Parser {
     if (t.tipo === "numero") { this.avancar(); return { tipo: "literal", valor: t.valor }; }
     if (this.ehChave("NULL")) { this.avancar(); return { tipo: "literal", valor: null }; }
     if (t.tipo === "chave" && AGREGACOES.has(t.valor)) return this.agregacao();
+    if (t.tipo === "ident" && FUNCOES.has(t.valor.toUpperCase()) && this.tokens[this.pos + 1]?.valor === "(") return this.funcao();
     if (this.ehOp("-")) {
       this.avancar();
       const numero = this.atual();
@@ -359,6 +393,15 @@ class Parser {
     return { tipo: "agregacao", funcao, argumento };
   }
 
+  funcao() {
+    const nome = this.avancar().valor.toUpperCase();
+    this.esperarOp("(");
+    const argumentos = [this.operando()];
+    while (this.aceitarOp(",")) argumentos.push(this.operando());
+    this.esperarOp(")");
+    return { tipo: "funcao", nome, argumentos };
+  }
+
   itemSelect() {
     const t = this.atual();
     let item;
@@ -366,6 +409,8 @@ class Parser {
       item = this.agregacao();
     } else if (this.ehChave("CASE")) {
       item = this.caso();
+    } else if (t.tipo === "ident" && FUNCOES.has(t.valor.toUpperCase()) && this.tokens[this.pos + 1]?.valor === "(") {
+      item = this.funcao();
     } else if (t.tipo === "texto" || t.tipo === "numero") {
       item = this.operando();
     } else {
@@ -443,7 +488,7 @@ class Parser {
     throw new Error(`Condição incompleta perto de "${this.atual().valor || "fim da consulta"}". Ex.: WHERE idade > 18.`);
   }
 
-  select() {
+  selectNucleo() {
     this.esperarChave("SELECT");
     const distinto = this.aceitarChave("DISTINCT");
     const itens = [this.itemSelect()];
@@ -479,7 +524,20 @@ class Parser {
     let tendo = null;
     if (this.aceitarChave("HAVING")) tendo = this.condicao();
 
-    let ordenar = [];
+    return { tipo: "select", distinto, itens, tabela, joins, onde, agrupar, tendo, ordenar: [], limite: null };
+  }
+
+  // SELECT completo: núcleo, operações de conjunto (cap. 6) e,
+  // por fim, ORDER BY / LIMIT valendo para o resultado inteiro.
+  select() {
+    let comando = this.selectNucleo();
+    while (this.ehChave("UNION") || this.ehChave("INTERSECT") || this.ehChave("EXCEPT")) {
+      const operador = this.avancar().valor;
+      const manterDuplicadas = operador === "UNION" && this.aceitarChave("ALL");
+      const direita = this.selectNucleo();
+      comando = { tipo: "conjunto", operador, manterDuplicadas, esquerda: comando, direita, ordenar: [], limite: null };
+    }
+
     if (this.aceitarChave("ORDER")) {
       this.esperarChave("BY");
       do {
@@ -487,21 +545,20 @@ class Parser {
         let direcao = "ASC";
         if (this.aceitarChave("DESC")) direcao = "DESC";
         else this.aceitarChave("ASC");
-        ordenar.push({ coluna, direcao });
+        comando.ordenar.push({ coluna, direcao });
       } while (this.aceitarOp(","));
     }
 
-    let limite = null;
     if (this.aceitarChave("LIMIT")) {
       const t = this.atual();
       if (t.tipo !== "numero" || !Number.isInteger(t.valor) || t.valor < 0) {
         throw new Error("LIMIT precisa de um número inteiro, ex.: LIMIT 5.");
       }
       this.avancar();
-      limite = t.valor;
+      comando.limite = t.valor;
     }
 
-    return { tipo: "select", distinto, itens, tabela, joins, onde, agrupar, tendo, ordenar, limite };
+    return comando;
   }
 
   insert() {
@@ -608,6 +665,33 @@ function valorOperando(operando, linha, grupo, banco) {
     }
     return operando.senao ? valorOperando(operando.senao, linha, grupo, banco) : null;
   }
+  if (operando.tipo === "funcao") {
+    const valores = operando.argumentos.map((arg) => valorOperando(arg, linha, grupo, banco));
+    if (valores.some((v) => v === null || v === undefined)) return null;
+    switch (operando.nome) {
+      case "UPPER": return String(valores[0]).toUpperCase();
+      case "LOWER": return String(valores[0]).toLowerCase();
+      case "LENGTH":
+      case "CHAR_LENGTH": return String(valores[0]).length;
+      case "CONCAT": return valores.map(String).join("");
+      case "SUBSTRING": {
+        const inicio = Math.max(0, Number(valores[1]) - 1);
+        return valores.length > 2
+          ? String(valores[0]).slice(inicio, inicio + Number(valores[2]))
+          : String(valores[0]).slice(inicio);
+      }
+      case "ROUND": {
+        const casas = valores.length > 1 ? Number(valores[1]) : 0;
+        const fator = 10 ** casas;
+        return Math.round(Number(valores[0]) * fator) / fator;
+      }
+      case "ABS": return Math.abs(Number(valores[0]));
+      case "YEAR": return Number(String(valores[0]).slice(0, 4));
+      case "MONTH": return Number(String(valores[0]).slice(5, 7));
+      case "DAY": return Number(String(valores[0]).slice(8, 10));
+      default: throw new Error(`Função ${operando.nome} não suportada.`);
+    }
+  }
   if (operando.tipo === "subquery") {
     const resultado = executarSelect(operando.comando, banco, linha);
     return resultado.linhas.length > 0 ? resultado.linhas[0][0] : null;
@@ -697,6 +781,7 @@ function nomeItem(item) {
     return `${item.funcao}(${item.argumento ? item.argumento.nome : "*"})`;
   }
   if (item.tipo === "caso") return "case";
+  if (item.tipo === "funcao") return `${item.nome}(${item.argumentos.map((a) => a.nome || "?").join(", ")})`;
   if (item.tipo === "literal") return String(item.valor);
   return item.nome;
 }
@@ -721,6 +806,63 @@ function expandirItens(itens, linhaExemplo) {
 }
 
 function executarSelect(comando, banco, linhaExterna = null) {
+  if (comando.tipo === "conjunto") {
+    const esquerda = executarSelect(comando.esquerda, banco, linhaExterna);
+    const direita = executarSelect(comando.direita, banco, linhaExterna);
+    if (esquerda.colunas.length !== direita.colunas.length) {
+      throw new Error(
+        `Os dois lados do ${comando.operador} precisam ter o mesmo número de colunas ` +
+        `(${esquerda.colunas.length} de um lado, ${direita.colunas.length} do outro).`
+      );
+    }
+    const chave = (linha) => JSON.stringify(linha);
+    const chavesDireita = new Set(direita.linhas.map(chave));
+    let linhas;
+    if (comando.operador === "UNION" && comando.manterDuplicadas) {
+      linhas = [...esquerda.linhas, ...direita.linhas];
+    } else if (comando.operador === "UNION") {
+      const vistas = new Set();
+      linhas = [...esquerda.linhas, ...direita.linhas].filter((linha) => {
+        if (vistas.has(chave(linha))) return false;
+        vistas.add(chave(linha));
+        return true;
+      });
+    } else if (comando.operador === "INTERSECT") {
+      const vistas = new Set();
+      linhas = esquerda.linhas.filter((linha) => {
+        if (!chavesDireita.has(chave(linha)) || vistas.has(chave(linha))) return false;
+        vistas.add(chave(linha));
+        return true;
+      });
+    } else { // EXCEPT
+      const vistas = new Set();
+      linhas = esquerda.linhas.filter((linha) => {
+        if (chavesDireita.has(chave(linha)) || vistas.has(chave(linha))) return false;
+        vistas.add(chave(linha));
+        return true;
+      });
+    }
+
+    if (comando.ordenar.length > 0) {
+      linhas = [...linhas].sort((a, b) => {
+        for (const { coluna, direcao } of comando.ordenar) {
+          const indice = esquerda.colunas.indexOf(coluna.nome);
+          if (indice < 0) throw new Error(`Coluna "${coluna.nome}" não existe no resultado do ${comando.operador}. Ordene por uma das colunas selecionadas.`);
+          if (a[indice] < b[indice]) return direcao === "DESC" ? 1 : -1;
+          if (a[indice] > b[indice]) return direcao === "DESC" ? -1 : 1;
+        }
+        return 0;
+      });
+    }
+    if (comando.limite !== null) linhas = linhas.slice(0, comando.limite);
+
+    return {
+      colunas: esquerda.colunas,
+      linhas,
+      mensagem: `${linhas.length} linha(s) retornada(s).`,
+    };
+  }
+
   let linhas = linhasQualificadas(banco, comando.tabela);
   if (linhaExterna) linhas = linhas.map((linha) => ({ ...linhaExterna, ...linha }));
 
@@ -787,7 +929,7 @@ function executarSelect(comando, banco, linhaExterna = null) {
     const linha = grupo[0] || {};
     const valores = itens.map((item) => {
       if (item.tipo === "agregacao") return valorAgregacao(item, grupo);
-      if (["caso", "subquery", "literal"].includes(item.tipo)) return valorOperando(item, linha, grupo, banco);
+      if (["caso", "subquery", "literal", "funcao"].includes(item.tipo)) return valorOperando(item, linha, grupo, banco);
       return valorColuna(linha, item);
     });
     return { valores, linha, grupo };
@@ -901,7 +1043,8 @@ function executarSQL(sql, banco) {
   if (!texto) throw new Error("Escreva uma consulta primeiro. Ex.: SELECT * FROM clientes;");
   const comando = new Parser(tokenizar(texto)).comando();
   switch (comando.tipo) {
-    case "select": return executarSelect(comando, banco);
+    case "select":
+    case "conjunto": return executarSelect(comando, banco);
     case "insert": return executarInsert(comando, banco);
     case "update": return executarUpdate(comando, banco);
     case "delete": return executarDelete(comando, banco);
