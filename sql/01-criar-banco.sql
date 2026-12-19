@@ -16,7 +16,8 @@ CREATE TABLE clientes (
   id     INT PRIMARY KEY AUTO_INCREMENT,
   nome   VARCHAR(100) NOT NULL,
   cidade VARCHAR(60)  NOT NULL,
-  idade  INT          NOT NULL
+  idade  INT          NOT NULL,
+  CHECK (idade BETWEEN 0 AND 120)
 );
 
 CREATE TABLE produtos (
@@ -24,7 +25,9 @@ CREATE TABLE produtos (
   nome      VARCHAR(100)   NOT NULL,
   categoria VARCHAR(60)    NOT NULL,
   preco     DECIMAL(10, 2) NOT NULL,
-  estoque   INT            NOT NULL DEFAULT 0
+  estoque   INT            NOT NULL DEFAULT 0,
+  CHECK (preco >= 0),
+  CHECK (estoque >= 0)
 );
 
 CREATE TABLE pedidos (
@@ -35,7 +38,8 @@ CREATE TABLE pedidos (
   data_pedido DATE        NOT NULL,
   status      VARCHAR(20) NOT NULL,
   FOREIGN KEY (cliente_id) REFERENCES clientes (id),
-  FOREIGN KEY (produto_id) REFERENCES produtos (id)
+  FOREIGN KEY (produto_id) REFERENCES produtos (id),
+  CHECK (quantidade > 0)
 );
 
 INSERT INTO clientes (id, nome, cidade, idade) VALUES

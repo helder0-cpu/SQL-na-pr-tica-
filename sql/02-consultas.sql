@@ -144,3 +144,34 @@ SELECT id, YEAR(data_pedido) AS ano, MONTH(data_pedido) AS mes
 FROM pedidos;
 
 SELECT CONCAT(nome, ' - ', cidade) AS rotulo FROM clientes;
+
+-- Cap. 12 · Transactions: BEGIN, COMMIT e ROLLBACK
+START TRANSACTION;
+UPDATE produtos SET preco = 1 WHERE id = 1;
+ROLLBACK;
+
+START TRANSACTION;
+UPDATE produtos SET estoque = 139 WHERE id = 1;
+COMMIT;
+
+-- Cap. 13 · Indexes and Constraints
+CREATE INDEX idx_pedidos_cliente ON pedidos (cliente_id);
+-- Constraints (chave primária, NOT NULL, CHECK e chaves estrangeiras)
+-- estão na criação das tabelas em 01-criar-banco.sql.
+
+-- Cap. 14 · Views
+CREATE OR REPLACE VIEW clientes_sp AS
+SELECT nome, cidade FROM clientes WHERE cidade = 'São Paulo';
+
+SELECT nome FROM clientes_sp ORDER BY nome;
+
+CREATE OR REPLACE VIEW pedidos_detalhados AS
+SELECT clientes.nome AS cliente, produtos.nome AS produto, pedidos.quantidade
+FROM pedidos
+JOIN clientes ON pedidos.cliente_id = clientes.id
+JOIN produtos ON pedidos.produto_id = produtos.id;
+
+SELECT cliente, produto, quantidade
+FROM pedidos_detalhados
+WHERE quantidade >= 3
+ORDER BY cliente;

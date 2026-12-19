@@ -9,7 +9,9 @@
    (COUNT, SUM, AVG, MIN, MAX), operações de conjunto (UNION,
    UNION ALL, INTERSECT, EXCEPT), funções escalares (UPPER, LOWER,
    LENGTH, CONCAT, SUBSTRING, ROUND, ABS, YEAR, MONTH, DAY),
-   INSERT, UPDATE e DELETE —
+   INSERT, UPDATE e DELETE, transações (BEGIN/COMMIT/ROLLBACK,
+   cap. 12), constraints e CREATE INDEX (cap. 13) e views
+   (CREATE VIEW, cap. 14) — vários comandos separados por ;
    sobre um banco em memória.
    ============================================================ */
 
@@ -233,6 +235,34 @@ const desafios = [
     dica: "Datas guardadas como <code>'2026-11-02'</code> podem ser quebradas com <code>YEAR(data_pedido)</code> e <code>MONTH(data_pedido)</code>.",
     solucao: "SELECT id, YEAR(data_pedido) AS ano, MONTH(data_pedido) AS mes FROM pedidos;",
   },
+  {
+    titulo: "ROLLBACK desfaz tudo",
+    capitulo: "Cap. 12 · Transactions",
+    texto: "Dentro de uma transação, mude o preço do produto <code>id = 1</code> para <code>1</code>, desfaça com <code>ROLLBACK</code> e mostre <code>nome</code> e <code>preco</code> dele. O preço original tem que voltar.",
+    dica: "São 4 comandos separados por <code>;</code> — <code>BEGIN;</code>, o <code>UPDATE</code>, <code>ROLLBACK;</code> e o <code>SELECT</code> final, que é o resultado conferido.",
+    solucao: "BEGIN; UPDATE produtos SET preco = 1 WHERE id = 1; ROLLBACK; SELECT nome, preco FROM produtos WHERE id = 1;",
+  },
+  {
+    titulo: "COMMIT confirma a mudança",
+    capitulo: "Cap. 12 · Transactions",
+    texto: "Dentro de uma transação, baixe o <code>estoque</code> do produto <code>id = 1</code> para <code>139</code>, confirme com <code>COMMIT</code> e mostre <code>nome</code> e <code>estoque</code> dele.",
+    dica: "Mesma estrutura do desafio anterior, trocando o <code>ROLLBACK</code> por <code>COMMIT</code>: aí a mudança fica valendo depois da transação.",
+    solucao: "BEGIN; UPDATE produtos SET estoque = 139 WHERE id = 1; COMMIT; SELECT nome, estoque FROM produtos WHERE id = 1;",
+  },
+  {
+    titulo: "Criando uma view",
+    capitulo: "Cap. 14 · Views",
+    texto: "Crie a view <code>clientes_sp</code> com <code>nome</code> e <code>cidade</code> dos clientes de <code>São Paulo</code> e depois liste só o <code>nome</code> a partir da view, em ordem alfabética.",
+    dica: "<code>CREATE VIEW clientes_sp AS SELECT ...;</code> guarda a consulta com um nome; depois ela é usada como uma tabela: <code>SELECT nome FROM clientes_sp ORDER BY nome;</code>",
+    solucao: "CREATE VIEW clientes_sp AS SELECT nome, cidade FROM clientes WHERE cidade = 'São Paulo'; SELECT nome FROM clientes_sp ORDER BY nome;",
+  },
+  {
+    titulo: "View com JOIN",
+    capitulo: "Cap. 14 · Views",
+    texto: "Crie a view <code>pedidos_detalhados</code> juntando pedidos, clientes e produtos, com colunas <code>cliente</code>, <code>produto</code> e <code>quantidade</code>. Depois liste as três colunas da view só onde <code>quantidade</code> for 3 ou mais, ordenando por <code>cliente</code>.",
+    dica: "A view esconde os dois JOINs: quem consulta depois só escreve <code>SELECT cliente, produto, quantidade FROM pedidos_detalhados WHERE quantidade &gt;= 3 ORDER BY cliente;</code>",
+    solucao: "CREATE VIEW pedidos_detalhados AS SELECT clientes.nome AS cliente, produtos.nome AS produto, pedidos.quantidade FROM pedidos JOIN clientes ON pedidos.cliente_id = clientes.id JOIN produtos ON pedidos.produto_id = produtos.id; SELECT cliente, produto, quantidade FROM pedidos_detalhados WHERE quantidade >= 3 ORDER BY cliente;",
+  },
 ];
 
 /* ---------------- Tokenizador ---------------- */
@@ -244,6 +274,8 @@ const PALAVRAS_CHAVE = new Set([
   "CASE", "WHEN", "THEN", "ELSE", "END",
   "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE",
   "UNION", "INTERSECT", "EXCEPT", "ALL",
+  "BEGIN", "START", "TRANSACTION", "COMMIT", "ROLLBACK",
+  "CREATE", "VIEW", "DROP", "REPLACE", "INDEX",
 ]);
 const AGREGACOES = new Set(["COUNT", "SUM", "AVG", "MIN", "MAX"]);
 const FUNCOES = new Set(["UPPER", "LOWER", "LENGTH", "CHAR_LENGTH", "CONCAT", "SUBSTRING", "ROUND", "ABS", "YEAR", "MONTH", "DAY"]);
@@ -287,7 +319,7 @@ function tokenizar(sql) {
       i += 2;
       continue;
     }
-    if ("=<>(),;.*".includes(c)) {
+    if ("=<>(),;.*-".includes(c)) {
       tokens.push({ tipo: "op", valor: c });
       i++;
       continue;
@@ -607,27 +639,100 @@ class Parser {
     return { tipo: "delete", tabela, onde };
   }
 
+  transacao() {
+    if (this.aceitarChave("BEGIN")) {
+      this.aceitarChave("TRANSACTION");
+      return { tipo: "begin" };
+    }
+    if (this.aceitarChave("START")) {
+      this.esperarChave("TRANSACTION");
+      return { tipo: "begin" };
+    }
+    if (this.aceitarChave("COMMIT")) return { tipo: "commit" };
+    this.esperarChave("ROLLBACK");
+    return { tipo: "rollback" };
+  }
+
+  criar() {
+    this.esperarChave("CREATE");
+    const substituir = this.aceitarChave("OR") ? (this.esperarChave("REPLACE"), true) : false;
+    if (this.aceitarChave("VIEW")) {
+      const nome = this.esperarIdent("o nome da view");
+      this.esperarChave("AS");
+      return { tipo: "createView", nome, substituir, consulta: this.select() };
+    }
+    if (this.aceitarChave("INDEX")) {
+      const nome = this.esperarIdent("o nome do índice");
+      this.esperarChave("ON");
+      const tabela = this.esperarIdent("o nome da tabela");
+      this.esperarOp("(");
+      const coluna = this.esperarIdent("o nome da coluna");
+      this.esperarOp(")");
+      return { tipo: "createIndex", nome, tabela, coluna };
+    }
+    throw new Error("Só dá para criar VIEW ou INDEX aqui. Ex.: CREATE VIEW clientes_sp AS SELECT ...;");
+  }
+
+  apagarView() {
+    this.esperarChave("DROP");
+    this.esperarChave("VIEW");
+    return { tipo: "dropView", nome: this.esperarIdent("o nome da view") };
+  }
+
   comando() {
     let resultado;
     if (this.ehChave("SELECT")) resultado = this.select();
     else if (this.ehChave("INSERT")) resultado = this.insert();
     else if (this.ehChave("UPDATE")) resultado = this.update();
     else if (this.ehChave("DELETE")) resultado = this.delete();
-    else throw new Error("Comece com SELECT, INSERT, UPDATE ou DELETE.");
-    this.aceitarOp(";");
-    if (this.atual().tipo !== "fim") {
-      throw new Error(`Não entendi a parte "${this.atual().valor}". Confira a sintaxe da consulta.`);
-    }
+    else if (this.ehChave("BEGIN") || this.ehChave("START") || this.ehChave("COMMIT") || this.ehChave("ROLLBACK")) resultado = this.transacao();
+    else if (this.ehChave("CREATE")) resultado = this.criar();
+    else if (this.ehChave("DROP")) resultado = this.apagarView();
+    else throw new Error("Comece com SELECT, INSERT, UPDATE, DELETE, BEGIN, CREATE VIEW ou DROP VIEW.");
     return resultado;
+  }
+
+  // Vários comandos separados por ; (transações e views precisam disso).
+  comandos() {
+    const lista = [];
+    while (this.atual().tipo !== "fim") {
+      if (this.aceitarOp(";")) continue;
+      lista.push(this.comando());
+      if (this.atual().tipo !== "fim" && !this.ehOp(";")) {
+        throw new Error(`Não entendi a parte "${this.atual().valor}". Separe os comandos com ; e confira a sintaxe.`);
+      }
+    }
+    if (lista.length === 0) throw new Error("Escreva uma consulta primeiro. Ex.: SELECT * FROM clientes;");
+    return lista;
   }
 }
 
 /* ---------------- Execução ---------------- */
 
+// Views, índices e a foto da transação vivem fora das tabelas,
+// ligados ao objeto do banco (cap. 12 a 14).
+const viewsPorBanco = new WeakMap();
+const indicesPorBanco = new WeakMap();
+const transacaoPorBanco = new WeakMap();
+
+function viewsDoBanco(banco) {
+  if (!viewsPorBanco.has(banco)) viewsPorBanco.set(banco, new Map());
+  return viewsPorBanco.get(banco);
+}
+
 function linhasQualificadas(banco, tabela) {
+  const view = viewsDoBanco(banco).get(tabela);
+  if (view) {
+    const resultado = executarSelect(view, banco);
+    return resultado.linhas.map((valores) => {
+      const qualificada = {};
+      resultado.colunas.forEach((coluna, i) => { qualificada[`${tabela}.${coluna}`] = valores[i]; });
+      return qualificada;
+    });
+  }
   if (!Object.prototype.hasOwnProperty.call(banco, tabela)) {
-    const tabelas = Object.keys(banco).join(", ");
-    throw new Error(`Tabela "${tabela}" não existe. Tabelas disponíveis: ${tabelas}.`);
+    const disponiveis = [...Object.keys(banco), ...viewsDoBanco(banco).keys()].join(", ");
+    throw new Error(`Tabela "${tabela}" não existe. Tabelas e views disponíveis: ${disponiveis}.`);
   }
   return banco[tabela].map((linha) => {
     const qualificada = {};
@@ -967,6 +1072,32 @@ function executarSelect(comando, banco, linhaExterna = null) {
   };
 }
 
+// Constraints do cap. 13: regras que o banco impõe a cada linha.
+function validarLinha(tabela, linha, banco, indiceIgnorado = -1) {
+  const erro = (msg) => { throw new Error(`Constraint violada em ${tabela}: ${msg}`); };
+  if (linha.id !== null && linha.id !== undefined) {
+    const duplicado = banco[tabela].some((outra, i) => i !== indiceIgnorado && outra.id === linha.id);
+    if (duplicado) erro(`já existe uma linha com id = ${linha.id} (chave primária é única).`);
+  }
+  if ("nome" in linha && (linha.nome === null || linha.nome === "")) erro("nome não pode ser vazio (NOT NULL).");
+  if (tabela === "clientes" && linha.idade !== null && (linha.idade < 0 || linha.idade > 120)) {
+    erro(`idade ${linha.idade} fora do intervalo 0 a 120 (CHECK).`);
+  }
+  if (tabela === "produtos") {
+    if (linha.preco !== null && linha.preco < 0) erro(`preço ${linha.preco} é negativo (CHECK preco >= 0).`);
+    if (linha.estoque !== null && linha.estoque < 0) erro(`estoque ${linha.estoque} é negativo (CHECK estoque >= 0).`);
+  }
+  if (tabela === "pedidos") {
+    if (linha.quantidade !== null && linha.quantidade <= 0) erro(`quantidade ${linha.quantidade} precisa ser maior que zero (CHECK).`);
+    if (linha.cliente_id !== null && !banco.clientes.some((c) => c.id === linha.cliente_id)) {
+      erro(`cliente_id ${linha.cliente_id} não existe em clientes (chave estrangeira).`);
+    }
+    if (linha.produto_id !== null && !banco.produtos.some((pr) => pr.id === linha.produto_id)) {
+      erro(`produto_id ${linha.produto_id} não existe em produtos (chave estrangeira).`);
+    }
+  }
+}
+
 function executarInsert(comando, banco) {
   if (!Object.prototype.hasOwnProperty.call(banco, comando.tabela)) {
     throw new Error(`Tabela "${comando.tabela}" não existe.`);
@@ -988,6 +1119,7 @@ function executarInsert(comando, banco) {
     if (nova.id === null || nova.id === undefined) {
       nova.id = tabela.reduce((maior, linha) => Math.max(maior, linha.id || 0), 0) + 1;
     }
+    validarLinha(comando.tabela, nova, banco);
     tabela.push(nova);
     inseridas++;
   }
@@ -1009,11 +1141,18 @@ function executarUpdate(comando, banco) {
   let alteradas = 0;
   for (const { indice, qualificada } of linhasParaCondicao(banco, comando.tabela)) {
     if (!comando.onde || avaliar(comando.onde, qualificada, null, banco)) {
-      for (const { coluna, valor } of comando.atribuicoes) {
-        if (!(coluna in banco[comando.tabela][indice])) {
-          throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
+      const original = { ...banco[comando.tabela][indice] };
+      try {
+        for (const { coluna, valor } of comando.atribuicoes) {
+          if (!(coluna in banco[comando.tabela][indice])) {
+            throw new Error(`Coluna "${coluna}" não existe em ${comando.tabela}.`);
+          }
+          banco[comando.tabela][indice][coluna] = valorOperando(valor, qualificada, null, banco);
         }
-        banco[comando.tabela][indice][coluna] = valorOperando(valor, qualificada, null, banco);
+        validarLinha(comando.tabela, banco[comando.tabela][indice], banco, indice);
+      } catch (erro) {
+        banco[comando.tabela][indice] = original;
+        throw erro;
       }
       alteradas++;
     }
@@ -1038,18 +1177,75 @@ function executarDelete(comando, banco) {
   return { colunas: [], linhas: [], mensagem: `${removidas} linha(s) removida(s) de ${comando.tabela}.` };
 }
 
-function executarSQL(sql, banco) {
-  const texto = String(sql || "").trim();
-  if (!texto) throw new Error("Escreva uma consulta primeiro. Ex.: SELECT * FROM clientes;");
-  const comando = new Parser(tokenizar(texto)).comando();
+function clonarBanco(banco) {
+  return JSON.parse(JSON.stringify(banco));
+}
+
+function executarComando(comando, banco) {
   switch (comando.tipo) {
     case "select":
     case "conjunto": return executarSelect(comando, banco);
     case "insert": return executarInsert(comando, banco);
     case "update": return executarUpdate(comando, banco);
     case "delete": return executarDelete(comando, banco);
+    case "begin": {
+      if (transacaoPorBanco.has(banco)) throw new Error("Já existe uma transação aberta. Use COMMIT para confirmar ou ROLLBACK para desfazer.");
+      transacaoPorBanco.set(banco, { tabelas: clonarBanco(banco), views: new Map(viewsDoBanco(banco)) });
+      return { colunas: [], linhas: [], mensagem: "Transação iniciada. COMMIT confirma, ROLLBACK desfaz." };
+    }
+    case "commit": {
+      if (!transacaoPorBanco.has(banco)) throw new Error("Nenhuma transação aberta para confirmar. Comece com BEGIN;");
+      transacaoPorBanco.delete(banco);
+      return { colunas: [], linhas: [], mensagem: "Transação confirmada (COMMIT)." };
+    }
+    case "rollback": {
+      const foto = transacaoPorBanco.get(banco);
+      if (!foto) throw new Error("Nenhuma transação aberta para desfazer. Comece com BEGIN;");
+      for (const tabela of Object.keys(banco)) delete banco[tabela];
+      Object.assign(banco, clonarBanco(foto.tabelas));
+      viewsPorBanco.set(banco, new Map(foto.views));
+      transacaoPorBanco.delete(banco);
+      return { colunas: [], linhas: [], mensagem: "Transação desfeita (ROLLBACK): os dados voltaram ao BEGIN." };
+    }
+    case "createView": {
+      if (Object.prototype.hasOwnProperty.call(banco, comando.nome)) {
+        throw new Error(`Já existe uma tabela chamada "${comando.nome}". Escolha outro nome para a view.`);
+      }
+      if (viewsDoBanco(banco).has(comando.nome) && !comando.substituir) {
+        throw new Error(`A view "${comando.nome}" já existe. Use CREATE OR REPLACE VIEW para trocar a definição.`);
+      }
+      executarSelect(comando.consulta, banco); // valida a consulta antes de guardar
+      viewsDoBanco(banco).set(comando.nome, comando.consulta);
+      return { colunas: [], linhas: [], mensagem: `View "${comando.nome}" criada. Consulte como tabela: SELECT * FROM ${comando.nome};` };
+    }
+    case "dropView": {
+      if (!viewsDoBanco(banco).delete(comando.nome)) throw new Error(`View "${comando.nome}" não existe.`);
+      return { colunas: [], linhas: [], mensagem: `View "${comando.nome}" apagada.` };
+    }
+    case "createIndex": {
+      if (!Object.prototype.hasOwnProperty.call(banco, comando.tabela)) {
+        throw new Error(`Tabela "${comando.tabela}" não existe.`);
+      }
+      const colunas = banco[comando.tabela].length > 0 ? Object.keys(banco[comando.tabela][0]) : [];
+      if (!colunas.includes(comando.coluna)) throw new Error(`Coluna "${comando.coluna}" não existe em ${comando.tabela}.`);
+      if (!indicesPorBanco.has(banco)) indicesPorBanco.set(banco, new Set());
+      indicesPorBanco.get(banco).add(comando.nome);
+      return { colunas: [], linhas: [], mensagem: `Índice "${comando.nome}" criado em ${comando.tabela}(${comando.coluna}). Índice acelera a busca, mas não muda o resultado das consultas.` };
+    }
     default: throw new Error("Comando não suportado.");
   }
+}
+
+function executarSQL(sql, banco) {
+  const texto = String(sql || "").trim();
+  if (!texto) throw new Error("Escreva uma consulta primeiro. Ex.: SELECT * FROM clientes;");
+  const comandos = new Parser(tokenizar(texto)).comandos();
+  let resultado = null;
+  for (const comando of comandos) resultado = executarComando(comando, banco);
+  if (comandos.length > 1) {
+    resultado = { ...resultado, mensagem: `${comandos.length} comandos executados. ${resultado.mensagem}` };
+  }
+  return resultado;
 }
 
 function normalizarValor(valor) {
@@ -1139,7 +1335,7 @@ if (typeof document !== "undefined") {
     el("#desafioTitulo").textContent = "Experimente à vontade";
     el("#desafioTexto").innerHTML =
       "Teste qualquer consulta: <code>SELECT</code>, <code>JOIN</code>, <code>LEFT JOIN</code>, subqueries, <code>CASE</code>, <code>GROUP BY</code>, " +
-      "<code>INSERT</code>, <code>UPDATE</code> e <code>DELETE</code>. " +
+      "<code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, transações (<code>BEGIN</code>/<code>COMMIT</code>/<code>ROLLBACK</code>) e <code>CREATE VIEW</code>. Vários comandos podem ir separados por <code>;</code>. " +
       "Ex.: <code>SELECT * FROM produtos ORDER BY preco;</code>";
     el("#dica").hidden = true;
     mostrarFeedback("", "");

@@ -6,7 +6,7 @@ A trilha de estudos segue a estrutura de capítulos do livro *Learning SQL* (Ala
 
 ## O que o projeto faz
 
-- 🎯 **24 desafios** organizados por capítulo, com dica, solução e **correção automática** comparando o resultado da sua consulta com o esperado
+- 🎯 **28 desafios** organizados por capítulo, com dica, solução e **correção automática** comparando o resultado da sua consulta com o esperado
 - 🏆 XP, barra de progresso e desafios concluídos salvos no navegador (`localStorage`)
 - 🧪 **Modo livre** para experimentar qualquer consulta
 - 🔍 Suporta `SELECT` com `DISTINCT`, apelidos (`AS`), `JOIN` (inclusive 3 tabelas), `LEFT`/`RIGHT JOIN`, `WHERE` com `AND`/`OR`/`NOT`, `LIKE`, `IN`, `BETWEEN`, `IS NULL`, `GROUP BY`, `HAVING`, `ORDER BY` e `LIMIT`
@@ -16,6 +16,9 @@ A trilha de estudos segue a estrutura de capítulos do livro *Learning SQL* (Ala
 - 🔤 Funções de texto, número e data: `UPPER`, `LOWER`, `LENGTH`, `CONCAT`, `SUBSTRING`, `ROUND`, `ABS`, `YEAR`, `MONTH` e `DAY`
 - 🧮 Agregações: `COUNT`, `SUM`, `AVG`, `MIN` e `MAX`
 - ✏️ `INSERT`, `UPDATE` e `DELETE` no banco em memória, com botão para restaurar os dados
+- 🔁 Transações com `BEGIN`, `COMMIT` e `ROLLBACK` (cap. 12) — vários comandos separados por `;`
+- 🛡️ Constraints do cap. 13 impostas pelo motor (chave primária única, `NOT NULL`, `CHECK` de preço/estoque/idade/quantidade e chaves estrangeiras de `pedidos`) e `CREATE INDEX`
+- 👁️ Views com `CREATE VIEW`, `CREATE OR REPLACE VIEW` e `DROP VIEW` (cap. 14), consultadas como tabela
 - 💬 Mensagens de erro em português que explicam o problema (ex.: coluna ambígua em JOIN)
 - 📱 Layout responsivo, editor com `Ctrl + Enter` para executar
 
@@ -83,7 +86,10 @@ sql-na-pratica/
 | 9 | Subqueries | desafios 15 e 16 |
 | 10 | Joins Revisited | desafios 17 e 18 |
 | 11 | Conditional Logic | desafios 19 e 20 |
-| 12–18 | Transações, índices, views, analytic functions… | próximos passos |
+| 12 | Transactions | desafios 25 e 26 |
+| 13 | Indexes and Constraints | constraints no motor + `CREATE INDEX` no modo livre |
+| 14 | Views | desafios 27 e 28 |
+| 15–18 | Metadata, analytic functions… | próximos passos |
 
 ## Ideias para evoluir
 
@@ -92,6 +98,9 @@ sql-na-pratica/
 - [x] `CASE WHEN` — Cap. 11
 - [x] Operações de conjunto (`UNION`, `INTERSECT`, `EXCEPT`) — Cap. 6
 - [x] Funções de texto e data — Cap. 7
+- [x] Transações (`BEGIN`/`COMMIT`/`ROLLBACK`) — Cap. 12
+- [x] Constraints e `CREATE INDEX` — Cap. 13
+- [x] Views (`CREATE VIEW`) — Cap. 14
 - [ ] Mais desafios e um modo "prova" com tempo
 
 ---

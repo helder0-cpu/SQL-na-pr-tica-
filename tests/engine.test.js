@@ -163,3 +163,73 @@ test("CONCAT e ROUND no modo livre (cap. 7)", () => {
   );
   assert.deepEqual(r.linhas, [["Cadeira Gamer!", 1300]]);
 });
+
+test("ROLLBACK desfaz o UPDATE da transação (cap. 12)", () => {
+  const banco = bancoInicial();
+  const r = executarSQL(desafios[24].solucao, banco);
+  assert.deepEqual(r.linhas, [["Fone Bluetooth Air31", 89.9]]);
+  assert.equal(banco.produtos[0].preco, 89.9);
+});
+
+test("COMMIT confirma o UPDATE da transação (cap. 12)", () => {
+  const banco = bancoInicial();
+  const r = executarSQL(desafios[25].solucao, banco);
+  assert.deepEqual(r.linhas, [["Fone Bluetooth Air31", 139]]);
+  assert.equal(banco.produtos[0].estoque, 139);
+});
+
+test("COMMIT/ROLLBACK sem BEGIN geram erro explicativo (cap. 12)", () => {
+  assert.throws(() => executarSQL("COMMIT;", bancoInicial()), /Nenhuma transação aberta/);
+  assert.throws(() => executarSQL("ROLLBACK;", bancoInicial()), /Nenhuma transação aberta/);
+  assert.throws(() => executarSQL("BEGIN; BEGIN;", bancoInicial()), /Já existe uma transação aberta/);
+});
+
+test("constraints barram preço negativo, FK inválida e id duplicado (cap. 13)", () => {
+  const banco = bancoInicial();
+  assert.throws(
+    () => executarSQL("UPDATE produtos SET preco = -5 WHERE id = 1;", banco),
+    /Constraint violada.*CHECK preco >= 0/
+  );
+  assert.equal(banco.produtos[0].preco, 89.9);
+  assert.throws(
+    () => executarSQL("INSERT INTO pedidos (cliente_id, produto_id, quantidade, data_pedido, status) VALUES (999, 1, 1, '2026-12-19', 'pendente');", banco),
+    /chave estrangeira/
+  );
+  assert.throws(
+    () => executarSQL("INSERT INTO clientes (id, nome, cidade, idade) VALUES (1, 'Clone', 'Santos', 30);", banco),
+    /chave primária é única/
+  );
+});
+
+test("CREATE INDEX valida tabela e coluna (cap. 13)", () => {
+  const r = executarSQL("CREATE INDEX idx_pedidos_cliente ON pedidos (cliente_id);", bancoInicial());
+  assert.match(r.mensagem, /Índice "idx_pedidos_cliente" criado/);
+  assert.throws(
+    () => executarSQL("CREATE INDEX idx_x ON pedidos (nao_existe);", bancoInicial()),
+    /não existe em pedidos/
+  );
+});
+
+test("CREATE VIEW e consulta na view (cap. 14)", () => {
+  const r = executarSQL(desafios[26].solucao, bancoInicial());
+  assert.deepEqual(r.linhas, [["Ana Souza"], ["Carla Mendes"], ["Felipe Alves"], ["Helder Costa"]]);
+});
+
+test("view com JOIN esconde as junções (cap. 14)", () => {
+  const r = executarSQL(desafios[27].solucao, bancoInicial());
+  assert.equal(r.linhas.length, 4);
+  assert.ok(r.linhas.every((linha) => linha[2] >= 3));
+});
+
+test("view duplicada pede OR REPLACE e DROP VIEW apaga (cap. 14)", () => {
+  const banco = bancoInicial();
+  executarSQL("CREATE VIEW clientes_sp AS SELECT nome FROM clientes WHERE cidade = 'São Paulo';", banco);
+  assert.throws(
+    () => executarSQL("CREATE VIEW clientes_sp AS SELECT nome FROM clientes;", banco),
+    /OR REPLACE/
+  );
+  executarSQL("CREATE OR REPLACE VIEW clientes_sp AS SELECT nome FROM clientes WHERE cidade = 'Curitiba';", banco);
+  assert.equal(executarSQL("SELECT nome FROM clientes_sp;", banco).linhas.length, 2);
+  executarSQL("DROP VIEW clientes_sp;", banco);
+  assert.throws(() => executarSQL("SELECT nome FROM clientes_sp;", banco), /não existe/);
+});
