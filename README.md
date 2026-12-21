@@ -49,6 +49,13 @@ mysql -u root -p < sql/01-criar-banco.sql
 mysql -u root -p < sql/02-consultas.sql
 ```
 
+## Cheat sheet de MySQL
+
+Guia rápido de consulta em português, com os comandos mais usados (tabelas,
+tipos de dados, operadores, agregações, índices, views, triggers, stored
+procedures e backup) e exemplos sobre o banco da loja:
+[`docs/cheatsheet-mysql.md`](docs/cheatsheet-mysql.md).
+
 ## Testes
 
 O motor de SQL tem testes automatizados com o test runner nativo do Node:
@@ -67,6 +74,8 @@ sql-na-pratica/
 ├── sql/
 │   ├── 01-criar-banco.sql   # CREATE TABLE + INSERT (MySQL)
 │   └── 02-consultas.sql     # consultas de estudo por capítulo
+├── docs/
+│   └── cheatsheet-mysql.md  # guia rápido de comandos MySQL
 └── tests/
     └── engine.test.js       # testes do motor de SQL
 ```
