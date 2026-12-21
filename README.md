@@ -56,6 +56,10 @@ tipos de dados, operadores, agregações, índices, views, triggers, stored
 procedures e backup) e exemplos sobre o banco da loja:
 [`docs/cheatsheet-mysql.md`](docs/cheatsheet-mysql.md).
 
+E para praticar os comandos do cheat sheet, 12 exercícios com gabarito
+escondido sobre o banco da loja:
+[`docs/exercicios-mysql.md`](docs/exercicios-mysql.md).
+
 ## Testes
 
 O motor de SQL tem testes automatizados com o test runner nativo do Node:
@@ -75,7 +79,8 @@ sql-na-pratica/
 │   ├── 01-criar-banco.sql   # CREATE TABLE + INSERT (MySQL)
 │   └── 02-consultas.sql     # consultas de estudo por capítulo
 ├── docs/
-│   └── cheatsheet-mysql.md  # guia rápido de comandos MySQL
+│   ├── cheatsheet-mysql.md  # guia rápido de comandos MySQL
+│   └── exercicios-mysql.md  # 12 exercícios com gabarito
 └── tests/
     └── engine.test.js       # testes do motor de SQL
 ```
